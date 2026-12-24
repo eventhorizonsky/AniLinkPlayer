@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/anime_detail.dart';
 import '../models/anime_item.dart';
+import '../models/auto_fill_download.dart';
 import '../models/bangumi_comment.dart';
 import '../models/catalog.dart';
 import '../models/episode_item.dart';
@@ -475,10 +476,13 @@ class AniLinkApi {
       ];
       // Bangumi 的这个接口不返回总数，只能靠「这一页拿满了没有」判断。
       final hasMore = items.length >= limit;
+      // 服务端现在会透传 Bangumi 的总条数（`total`）；拿不到时退回估算值。
+      final total =
+          asInt(map['total']) ??
+          (offset + items.length + (hasMore ? limit : 0));
       return Paged<BangumiComment>(
         items: items,
-        // 估算值：已加载 + 至少还有一页。UI 只用来显示「已加载 X / 约 Y」。
-        total: offset + items.length + (hasMore ? limit : 0),
+        total: total,
         page: (offset ~/ limit) + 1,
         pageSize: limit,
         // 这个接口不返回总数，不能伪造 999；只表示「至少还有一页」。
@@ -901,6 +905,48 @@ class AniLinkApi {
       'animeId': '$animeId',
       'episodeNumber': episodeNumber,
     });
+  }
+
+  /// 获取某部番剧正在进行的自动补全下载进度。
+  ///
+  /// 对应后端 `GET /api/animes/{animeId}/auto-fill-downloads`：公开接口，
+  /// 没有自动补全任务时返回空列表。失败按空列表处理，不影响详情页。
+  Future<List<AutoFillDownload>> fetchAutoFillDownloads(int animeId) async {
+    try {
+      final data = await _getData(
+        '/api/animes/$animeId/auto-fill-downloads',
+        timeout: const Duration(seconds: 15),
+      );
+      final list = asMapList(data);
+      return [for (final raw in list) ?AutoFillDownload.fromJson(raw)];
+    } on Object {
+      return const [];
+    }
+  }
+
+  /// 获取当前绑定 Bangumi 账号在该番剧下已标记「看过」的集数集合。
+  ///
+  /// 对应后端 `GET /api/bangumi/animes/{animeId}/watched-episodes`：
+  /// 需要登录且已绑定 Bangumi。返回 null 表示当前不可用（未绑定/接口异常），
+  /// 调用方应保留本地进度推断的看过标记。
+  Future<Set<int>?> fetchAnimeWatchedEpisodes(int animeId) async {
+    try {
+      final raw = await _getRaw(
+        '/api/bangumi/animes/$animeId/watched-episodes',
+        timeout: const Duration(seconds: 20),
+      );
+      final map = asMap(raw);
+      final data = asMap(map?['data']);
+      if (data == null || asBool(data['available']) != true) return null;
+      final list = data['watched'];
+      if (list is! List) return <int>{};
+      return {
+        for (final item in list)
+          if (int.tryParse('$item') != null) int.parse('$item'),
+      };
+    } on Object {
+      return null;
+    }
   }
 
   /// 带 query 参数的推送（Bangumi 同步接口用的是 query 而不是 JSON body）。

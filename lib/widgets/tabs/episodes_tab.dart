@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../design/app_sheet.dart';
 
@@ -122,7 +126,7 @@ class _EpisodesTabState extends State<EpisodesTab> {
       (e) => widget.unavailableEpisodeIds.contains(e.id),
     );
 
-    final row = InkWell(
+    final row = AppTappable(
       onTap: () => _onTapGroup(group),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -223,7 +227,7 @@ class _EpisodesTabState extends State<EpisodesTab> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.cloud_off_rounded,
+                              M3EIcons.cloud_off_rounded,
                               size: 12,
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -240,11 +244,22 @@ class _EpisodesTabState extends State<EpisodesTab> {
                       ],
                       if (isWatched) ...[
                         const SizedBox(width: 8),
-                        Icon(
-                          Icons.check_circle_rounded,
-                          size: 13,
-                          color: theme.colorScheme.primary.withValues(
-                            alpha: 0.8,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.tertiaryContainer,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            '看过',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onTertiaryContainer,
+                            ),
                           ),
                         ),
                       ],
@@ -257,7 +272,7 @@ class _EpisodesTabState extends State<EpisodesTab> {
               Padding(
                 padding: const EdgeInsets.only(left: 6),
                 child: Icon(
-                  Icons.play_arrow_rounded,
+                  M3EIcons.play_arrow_rounded,
                   size: 20,
                   color: theme.colorScheme.primary,
                 ),
@@ -317,29 +332,19 @@ class _EpisodesTabState extends State<EpisodesTab> {
                 ),
               ),
               for (final item in group.items)
-                ListTile(
+                M3EListItem(
                   leading: Icon(
                     item.id == widget.currentEpisodeId
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.movie_outlined,
+                        ? M3EIcons.radio_button_checked_rounded
+                        : M3EIcons.movie_outlined,
                     color: item.id == widget.currentEpisodeId
                         ? theme.colorScheme.primary
                         : theme.colorScheme.onSurfaceVariant,
                   ),
-                  title: Text(
-                    (item.fileName == null || item.fileName!.isEmpty)
-                        ? item.episodeTitle
-                        : item.fileName!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13.5),
-                  ),
-                  subtitle: _versionDetail(item) == null
-                      ? null
-                      : Text(
-                          _versionDetail(item)!,
-                          style: const TextStyle(fontSize: 11),
-                        ),
+                  headline: (item.fileName == null || item.fileName!.isEmpty)
+                      ? item.episodeTitle
+                      : item.fileName!,
+                  supportingText: _versionDetail(item),
                   onTap: () => Navigator.of(sheetContext).pop(item),
                 ),
               const SizedBox(height: 8),
