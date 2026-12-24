@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart' as lg;
 
 import '../app_scope.dart';
@@ -64,23 +68,23 @@ class _MainShellState extends State<MainShell> {
 
   static const List<_Destination> _destinations = [
     _Destination(
-      icon: Icons.home_outlined,
-      selectedIcon: Icons.home_rounded,
+      icon: M3EIcons.home_outlined,
+      selectedIcon: M3EIcons.home_rounded,
       label: '首页',
     ),
     _Destination(
-      icon: Icons.bookmark_border_rounded,
-      selectedIcon: Icons.bookmark_rounded,
+      icon: M3EIcons.bookmark_border_rounded,
+      selectedIcon: M3EIcons.bookmark_rounded,
       label: '追番',
     ),
     _Destination(
-      icon: Icons.download_for_offline_outlined,
-      selectedIcon: Icons.download_for_offline_rounded,
+      icon: M3EIcons.download_for_offline_outlined,
+      selectedIcon: M3EIcons.download_for_offline_rounded,
       label: '下载',
     ),
     _Destination(
-      icon: Icons.person_outline_rounded,
-      selectedIcon: Icons.person_rounded,
+      icon: M3EIcons.person_outline_rounded,
+      selectedIcon: M3EIcons.person_rounded,
       label: '我的',
     ),
   ];
@@ -167,37 +171,27 @@ class _MainShellState extends State<MainShell> {
     // 栏后面，玻璃才有东西可以透上来。
     if (tokens.isGlass) {
       final brightness = isDark ? Brightness.dark : Brightness.light;
-      final bar = NavigationBar(
+      final bar = M3ENavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
+        // 玻璃浮栏容器高 64dp：必须用 small(64)，默认 medium(80) 会
+        // 在 64dp 容器里溢出 16dp。
+        size: M3ENavBarSize.small,
+        // 透明底 + 透明指示器：玻璃风格里选中态由图标填充切换 +
+        // 选中色表达（设计约定的浮栏没有药丸底），容器本身透出玻璃。
         backgroundColor: Colors.transparent,
-        // 关掉框架的指示器胶囊：玻璃风格里选中态由图标填充切换 +
-        // 选中色表达（设计约定的浮栏没有药丸底）。
         indicatorColor: Colors.transparent,
-        // hover/按压遮罩显式给出：默认值会画一块 12% 的 `hoverColor`
-        // 矩形（就是截图里「追番像被按住」的灰块）。
-        overlayColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.pressed)) {
-            return scheme.onSurface.withValues(alpha: 0.06);
-          }
-          if (states.contains(WidgetState.hovered)) {
-            return scheme.onSurface.withValues(alpha: 0.04);
-          }
-          return Colors.transparent;
-        }),
         elevation: 0,
-        height: 64,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        labelBehavior: M3ENavBarLabelBehavior.alwaysShow,
         destinations: [
           for (final destination in _destinations)
-            NavigationDestination(
+            M3ENavigationBarDestination(
               icon: _NavIcon(icon: destination.icon, selected: false),
               selectedIcon: _NavIcon(
                 icon: destination.selectedIcon,
                 selected: true,
               ),
               label: destination.label,
-              tooltip: null,
             ),
         ],
       );
@@ -222,22 +216,20 @@ class _MainShellState extends State<MainShell> {
       );
     }
 
-    // ---- MD3：标准 NavigationBar，贴边 ----
-    final bar = NavigationBar(
+    // ---- MD3：Material 3 Expressive NavigationBar，贴边 ----
+    final bar = M3ENavigationBar(
       selectedIndex: _index,
       onDestinationSelected: (value) => setState(() => _index = value),
-      // 配色全部走 `navigationBarTheme`，这里不重复。
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      labelBehavior: M3ENavBarLabelBehavior.alwaysShow,
       destinations: [
         for (final destination in _destinations)
-          NavigationDestination(
+          M3ENavigationBarDestination(
             icon: _NavIcon(icon: destination.icon, selected: false),
             selectedIcon: _NavIcon(
               icon: destination.selectedIcon,
               selected: true,
             ),
             label: destination.label,
-            tooltip: null,
           ),
       ],
     );
@@ -261,25 +253,27 @@ class _MainShellState extends State<MainShell> {
       // 它长得像按钮却点不动（MD3 的 leading 是给 FAB / 品牌图标预留的位置，
       // 而我们没有任何动作要放上去）。用户第一眼就会去点它，点了没反应
       // 就以为「导航坏了」——一个不可交互的图标在这里是纯负担。
-      final rail = NavigationRail(
+      final rail = M3ENavigationRail(
+        type: M3ENavigationRailType.alwaysCollapse,
+        alignment: M3ENavigationRailAlignment.center,
+        labelBehavior: M3ENavigationRailLabelBehavior.onlySelected,
+        showDivider: false,
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
-        minWidth: 96,
-        labelType: NavigationRailLabelType.selected,
-        // 顶部只留安全区：rail 自己会把内容往下排。
-        groupAlignment: -0.6,
-        destinations: [
-          for (final destination in _destinations)
-            NavigationRailDestination(
-              icon: _NavIcon(icon: destination.icon, selected: false),
-              selectedIcon: _NavIcon(
-                icon: destination.selectedIcon,
-                selected: true,
-              ),
-              label: Text(destination.label),
-              // 项目之间 4dp（Expressive 把 0dp 改成 4dp）。
-              padding: const EdgeInsets.symmetric(vertical: 2),
-            ),
+        sections: [
+          M3ENavigationRailSection(
+            destinations: [
+              for (final destination in _destinations)
+                M3ENavigationRailDestination(
+                  icon: _NavIcon(icon: destination.icon, selected: false),
+                  selectedIcon: _NavIcon(
+                    icon: destination.selectedIcon,
+                    selected: true,
+                  ),
+                  label: destination.label,
+                ),
+            ],
+          ),
         ],
       );
       return Scaffold(
@@ -401,7 +395,7 @@ class _GlassRailItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 指示器宽度 56 是 MD3 定值；侧栏 96 宽时两侧各留 20dp。
-    return InkResponse(
+    return AppTappable(
       onTap: onTap,
       radius: 40,
       child: SizedBox(
