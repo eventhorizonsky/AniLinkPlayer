@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../design/app_controls.dart';
 import '../app_scope.dart';
 import '../design/app_snackbar.dart';
 import '../design/app_surface.dart';
@@ -115,7 +116,7 @@ class _HistoryPageState extends State<HistoryPage> {
       appBar: const SecondaryAppBar(title: '观看历史'),
       body: _loading
           ? const ListRowsSkeleton(count: 6, thumbWidth: 78, thumbHeight: 108)
-          : M3ERefreshIndicator(onRefresh: _reload, child: _buildList(theme)),
+          : AppRefreshIndicator(onRefresh: _reload, child: _buildList(theme)),
     );
   }
 
@@ -254,7 +255,7 @@ class _HistoryCard extends StatelessWidget {
                     ),
                     Align(
                       alignment: Alignment.bottomCenter,
-                      child: M3EProgressIndicator.linear(
+                      child: AppProgressIndicator.linear(
                         value: item.ratio,
                         strokeWidth: 3,
                         trackColor: Colors.white.withValues(alpha: 0.25),
@@ -323,7 +324,7 @@ class _HistoryCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      M3EButton.icon(
+                      AppButton.icon(
                         style: M3EButtonStyle.tonal,
                         size: M3EButtonSize.xs,
                         onPressed: onPlay,

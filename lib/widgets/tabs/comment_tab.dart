@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../../design/app_controls.dart';
 import '../../models/bangumi_comment.dart';
 import '../../widgets/remote_image.dart';
 
@@ -99,7 +100,7 @@ class _CommentTabState extends State<CommentTab> {
         child: SizedBox(
           width: 26,
           height: 26,
-          child: M3EProgressIndicator.circular(strokeWidth: 2.2),
+          child: AppProgressIndicator.circular(strokeWidth: 2.2),
         ),
       );
       if (widget.embedded) {
@@ -132,7 +133,7 @@ class _CommentTabState extends State<CommentTab> {
               ),
             ),
             const SizedBox(height: 16),
-            M3EButton.icon(
+            AppButton.icon(
               style: M3EButtonStyle.text,
               onPressed: widget.onRefresh,
               icon: const Icon(M3EIcons.refresh_rounded, size: 18),
@@ -171,7 +172,7 @@ class _CommentTabState extends State<CommentTab> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       itemCount: comments.length + 1 + (showFooter ? 1 : 0),
       separatorBuilder: (_, _) =>
-          M3EDivider(color: Theme.of(context).dividerColor),
+          AppDivider(color: Theme.of(context).dividerColor),
       itemBuilder: (context, index) {
         if (index == 0) return _header(theme);
         if (index <= comments.length) {
@@ -193,7 +194,7 @@ class _CommentTabState extends State<CommentTab> {
                   const SizedBox(
                     width: 14,
                     height: 14,
-                    child: M3EProgressIndicator.circular(
+                    child: AppProgressIndicator.circular(
                       size: 14,
                       strokeWidth: 2,
                     ),
@@ -208,7 +209,7 @@ class _CommentTabState extends State<CommentTab> {
                   ),
                 ],
               )
-            : M3EButton.text(
+            : AppButton.text(
                 onPressed: widget.onLoadMore,
                 child: const Text('加载更多'),
               ),
@@ -251,14 +252,14 @@ class _CommentTabState extends State<CommentTab> {
               ),
             ),
           ),
-          M3EIconButton(
+          AppIconButton(
             variant: M3EIconButtonVariant.standard,
             onPressed: widget.loading ? null : widget.onRefresh,
             icon: widget.loading
                 ? const SizedBox(
                     width: 15,
                     height: 15,
-                    child: M3EProgressIndicator.circular(
+                    child: AppProgressIndicator.circular(
                       size: 15,
                       strokeWidth: 1.8,
                     ),

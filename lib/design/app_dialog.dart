@@ -1,6 +1,8 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'app_controls.dart';
+
 /// 对话框里的一个动作。
 class AppDialogAction {
   const AppDialogAction({
@@ -37,10 +39,25 @@ Future<T?> showAppDialog<T>({
   );
 }
 
+/// 带自定义内容区的对话框（更新说明、进度列表等）。
+Future<T?> showAppCustomDialog<T>({
+  required BuildContext context,
+  String? title,
+  Widget? content,
+  List<Widget> actions = const [],
+  bool barrierDismissible = true,
+}) {
+  return M3EDialog.show<T>(
+    context,
+    barrierDismissible: barrierDismissible,
+    dialog: M3EDialog(title: title, content: content, actions: actions),
+  );
+}
+
 Widget _buildAction(BuildContext context, AppDialogAction action) {
   final style = action.isPrimary ? M3EButtonStyle.filled : M3EButtonStyle.text;
   final scheme = Theme.of(context).colorScheme;
-  return M3EButton(
+  return AppButton(
     style: style,
     onPressed: action.onPressed,
     decoration: action.isDestructive
@@ -52,7 +69,7 @@ Widget _buildAction(BuildContext context, AppDialogAction action) {
   );
 }
 
-/// 兼容旧调用点：对话框内容已完全由 M3E 组件渲染。
+/// 兼容旧调用点：对话框内容由 M3E 组件渲染。
 class AppDialog extends StatelessWidget {
   const AppDialog({
     super.key,
@@ -151,7 +168,7 @@ Future<T?> showAppChoiceDialog<T>(
               shrinkWrap: true,
               children: [
                 for (final option in options)
-                  M3EListItem(
+                  AppListItem(
                     leading: option.$3 == null
                         ? null
                         : Icon(

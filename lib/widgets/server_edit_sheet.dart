@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../design/app_controls.dart';
 import '../design/app_sheet.dart';
 
 import '../data/server_profile.dart';
@@ -203,7 +204,7 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
               // 解析结果会反过来覆盖用户正在输入的文本（实测会变成
               // `http: //192.168...` 这种残骸）。改为「粘贴后点解析」或
               // 收起键盘时解析，用户意图明确，也不会跟输入法抢光标。
-              M3ETextField(
+              AppTextField(
                 controller: _host,
                 keyboardType: TextInputType.url,
                 textInputAction: TextInputAction.done,
@@ -213,7 +214,7 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
                 label: '服务器地址',
                 placeholder: '可粘贴完整 URL，如 https://nas:8443/emby',
                 leading: const Icon(M3EIcons.dns_rounded, size: 20),
-                trailing: M3EIconButton(
+                trailing: AppIconButton(
                   variant: M3EIconButtonVariant.standard,
                   size: M3EIconButtonSize.xs,
                   inflateHitTarget: false,
@@ -228,7 +229,7 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
                 children: [
                   Expanded(
                     flex: 3,
-                    child: M3EDropdownMenu<bool>(
+                    child: AppDropdownMenu<bool>(
                       singleSelect: true,
                       items: [
                         M3EDropdownItem(
@@ -252,7 +253,7 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
                   const SizedBox(width: 12),
                   Expanded(
                     flex: 2,
-                    child: M3ETextField(
+                    child: AppTextField(
                       controller: _port,
                       keyboardType: TextInputType.number,
                       label: '端口',
@@ -263,7 +264,7 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
               ),
               const SizedBox(height: 12),
 
-              M3ETextField(
+              AppTextField(
                 controller: _path,
                 label: '路径（可选，无则留空）',
                 placeholder: '/emby',
@@ -271,14 +272,14 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
               ),
               const SizedBox(height: 12),
 
-              M3ETextField(
+              AppTextField(
                 controller: _username,
                 label: '用户名',
                 leading: const Icon(M3EIcons.person_outline_rounded, size: 20),
               ),
               const SizedBox(height: 12),
 
-              M3ETextField(
+              AppTextField(
                 controller: _password,
                 label: _isNew ? '密码' : '密码（留空则不修改）',
                 obscureText: true,
@@ -319,7 +320,7 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    M3ESwitch(
+                    AppSwitch(
                       value: _rememberPassword,
                       onChanged: (value) =>
                           setState(() => _rememberPassword = value),
@@ -368,14 +369,14 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: M3EButton.outlined(
+                    child: AppButton.outlined(
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Text('取消'),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: M3EButton.filled(
+                    child: AppButton.filled(
                       onPressed: _submit,
                       child: Text(_isEditing ? '保存' : '连接'),
                     ),

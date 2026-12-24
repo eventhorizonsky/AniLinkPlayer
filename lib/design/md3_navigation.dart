@@ -3,17 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 /// 为整棵应用树注入 Material 3 Expressive 主题。
 ///
-/// 全应用（MD3 与液态玻璃两种风格）的交互控件都使用 M3E 组件与图标；
-/// 这里从当前 Material ThemeData 派生 M3EThemeData，保留项目既有配色，
-/// 同时让 M3E 组件获得 expressive 的排版、形状、弹簧动效与状态层。
+/// 全应用的交互控件统一使用 M3E 组件与图标；这里从当前 Material ThemeData
+/// 派生 M3EThemeData，保留项目既有配色，同时让 M3E 组件获得 expressive
+/// 的排版、形状、弹簧动效与状态层。
 class Md3NavigationScope extends StatelessWidget {
-  const Md3NavigationScope({
-    super.key,
-    required this.enabled,
-    required this.child,
-  });
+  const Md3NavigationScope({super.key, required this.child});
 
-  final bool enabled;
   final Widget child;
 
   @override

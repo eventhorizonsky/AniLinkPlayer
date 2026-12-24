@@ -127,6 +127,21 @@ class UpdateService {
     return '0.0.0';
   }
 
+  /// 关于页/更新弹窗显示的完整版本：`1.5.4 (5037)`。
+  static Future<String> currentVersionLabel() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final version = info.version.trim();
+      final build = info.buildNumber.trim();
+      if (version.isNotEmpty) {
+        return build.isEmpty ? version : '$version ($build)';
+      }
+    } on Object {
+      // 测试环境 / 插件不可用时返回兜底版本。
+    }
+    return '0.0.0';
+  }
+
   static Future<http.Response> _getRelease(
     http.Client client,
     String repo,

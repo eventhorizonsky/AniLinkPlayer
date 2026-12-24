@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../design/app_controls.dart';
 import '../app_scope.dart';
 import '../data/auth_manager.dart';
 import '../design/app_search_field.dart';
@@ -281,7 +282,7 @@ class _FollowsPageState extends State<FollowsPage> {
                 // 用 M3E 的筛选 Chip 而不是自绘胶囊：
                 // 选中态/未选中态的底色、描边、按压反馈、点击热区、
                 // 无障碍语义全部由组件给出。
-                return M3EChip(
+                return AppChip(
                   type: M3EChipType.filter,
                   label: filter.$2,
                   selected: filter.$1 == _status,
@@ -300,7 +301,7 @@ class _FollowsPageState extends State<FollowsPage> {
             leadingIcon: M3EIcons.search_rounded,
             trailing: _input.text.isEmpty
                 ? null
-                : M3EIconButton(
+                : AppIconButton(
                     variant: M3EIconButtonVariant.standard,
                     size: M3EIconButtonSize.xs,
                     inflateHitTarget: false,
@@ -325,7 +326,7 @@ class _FollowsPageState extends State<FollowsPage> {
     final error = _error;
     final items = _page.items;
 
-    return M3ERefreshIndicator(
+    return AppRefreshIndicator(
       onRefresh: _reload,
       child: CustomScrollView(
         controller: _scroll,
@@ -407,7 +408,7 @@ class _FollowsPageState extends State<FollowsPage> {
             ),
             // 底部让开浮动导航栏：`extendBody` 之后底栏压住的是**内容**，
             // 高度只体现在 `MediaQuery.padding.bottom` 上，滚动容器必须
-            // 自己把这个值留出来，否则最后一排海报永远被玻璃盖住。
+            // 自己把这个值留出来，否则最后一排海报会被底部导航挡住。
             SliverToBoxAdapter(
               child: SizedBox(
                 height: 24 + MediaQuery.paddingOf(context).bottom,

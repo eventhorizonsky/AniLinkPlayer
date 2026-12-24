@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/app_controls.dart';
 import '../design/app_tappable.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -157,7 +158,7 @@ class _SendDanmakuSheetState extends State<SendDanmakuSheet> {
               ],
             ),
             const SizedBox(height: 10),
-            M3ETextField(
+            AppTextField(
               controller: _controller,
               focusNode: _focusNode,
               maxLength: widget.maxLength,
@@ -220,19 +221,19 @@ class _SendDanmakuSheetState extends State<SendDanmakuSheet> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 for (final mode in DanmakuSendMode.values)
-                  M3EChip(
+                  AppChip(
                     type: M3EChipType.filter,
                     label: mode.label,
                     selected: _mode == mode,
                     onPressed: () => setState(() => _mode = mode),
                   ),
-                M3EButton.icon(
+                AppButton.icon(
                   onPressed: _sending ? null : _submit,
                   icon: _sending
                       ? const SizedBox(
                           width: 14,
                           height: 14,
-                          child: M3EProgressIndicator.circular(
+                          child: AppProgressIndicator.circular(
                             size: 14,
                             strokeWidth: 2,
                           ),

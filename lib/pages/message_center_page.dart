@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../design/app_controls.dart';
 import '../app_scope.dart';
 import '../design/app_dialog.dart';
 import '../design/app_snackbar.dart';
@@ -243,10 +244,10 @@ class _MessageCenterPageState extends State<MessageCenterPage> {
           if (_markingAll)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 14),
-              child: M3EProgressIndicator.circular(strokeWidth: 1.9, size: 16),
+              child: AppProgressIndicator.circular(strokeWidth: 1.9, size: 16),
             )
           else
-            M3EButton.text(
+            AppButton.text(
               onPressed: () => unawaited(_markAllRead()),
               child: const Text('全部已读', style: TextStyle(fontSize: 13)),
             ),
@@ -265,7 +266,7 @@ class _MessageCenterPageState extends State<MessageCenterPage> {
                     thumbHeight: 6,
                     padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
                   )
-                : M3ERefreshIndicator(onRefresh: _reload, child: _buildList()),
+                : AppRefreshIndicator(onRefresh: _reload, child: _buildList()),
           ),
         ],
       ),
@@ -288,7 +289,7 @@ class _MessageCenterPageState extends State<MessageCenterPage> {
             for (final (value, label) in filters)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: M3EChip(
+                child: AppChip(
                   type: M3EChipType.filter,
                   label: label,
                   selected: _filter == value,

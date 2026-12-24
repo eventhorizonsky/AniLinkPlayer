@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../data/auth_manager.dart';
+import '../design/app_controls.dart';
 
 /// 自动续签期间的全局遮罩。
 ///
@@ -71,7 +71,7 @@ class _RefreshScrim extends StatelessWidget {
                 SizedBox(
                   width: 20,
                   height: 20,
-                  child: M3EProgressIndicator.circular(
+                  child: AppProgressIndicator.circular(
                     size: 20,
                     strokeWidth: 2.2,
                     color: Colors.white,

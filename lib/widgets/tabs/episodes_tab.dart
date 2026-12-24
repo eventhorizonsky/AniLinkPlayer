@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../design/app_controls.dart';
 import '../../design/app_tappable.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -332,7 +333,7 @@ class _EpisodesTabState extends State<EpisodesTab> {
                 ),
               ),
               for (final item in group.items)
-                M3EListItem(
+                AppListItem(
                   leading: Icon(
                     item.id == widget.currentEpisodeId
                         ? M3EIcons.radio_button_checked_rounded

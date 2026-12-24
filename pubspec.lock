@@ -105,14 +105,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.1.8"
-  data_assets:
-    dependency: transitive
-    description:
-      name: data_assets
-      sha256: "8bfdbf25ec8a0f4b5a3c993042c4ab9996ba354f0b03d40f4e360f3730d71cae"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "0.20.0"
   dbus:
     dependency: transitive
     description:
@@ -222,19 +214,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_gpu:
-    dependency: transitive
-    description: flutter
-    source: sdk
-    version: "0.0.0"
-  flutter_gpu_shaders:
-    dependency: transitive
-    description:
-      name: flutter_gpu_shaders
-      sha256: "7f01082ae88cd5eda3e3aa65335129c8c8838513d35788c229289e87e452c0c1"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "0.5.3"
   flutter_lints:
     dependency: "direct dev"
     description:
@@ -304,14 +283,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "4.2.2"
-  flutter_shaders:
-    dependency: transitive
-    description:
-      name: flutter_shaders
-      sha256: "16cd456daf2fd6ed7ac0c5168716c5e2fe18f91d82631b775f1af9100fb3f586"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "0.1.5"
   flutter_test:
     dependency: "direct dev"
     description: flutter
@@ -418,14 +389,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "6.1.0"
-  liquid_glass_renderer:
-    dependency: "direct main"
-    description:
-      name: liquid_glass_renderer
-      sha256: a7597021a821bef6d7d883e132ed01fa09c6b1770239220058e94d6020954c3a
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.0.0-dev.3"
   logging:
     dependency: transitive
     description:

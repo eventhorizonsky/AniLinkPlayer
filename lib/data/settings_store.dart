@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../design/design_tokens.dart';
 import '../models/json_value.dart';
 import '../player/playback_controller.dart';
 import '../theme.dart';
@@ -22,11 +21,11 @@ class AppSettings {
     this.danmaku = const DanmakuSettings(),
     this.accent = AccentPreset.ember,
     this.themeMode = AppThemeMode.system,
-    this.uiStyle = UiStyle.material,
     this.useDynamicColor = false,
     this.highContrastDark = false,
     this.detailDynamicTheme = false,
     this.detailDynamicGradient = false,
+    this.autoCheckUpdates = true,
     this.download = const DownloadPreference(),
   });
 
@@ -37,11 +36,11 @@ class AppSettings {
   final DanmakuSettings danmaku;
   final AccentPreset accent;
   final AppThemeMode themeMode;
-  final UiStyle uiStyle;
   final bool useDynamicColor;
   final bool highContrastDark;
   final bool detailDynamicTheme;
   final bool detailDynamicGradient;
+  final bool autoCheckUpdates;
   final DownloadPreference download;
 
   HwDecMode get hwDec => player.hwDec;
@@ -55,11 +54,11 @@ class AppSettings {
     HwDecMode? hwDec,
     AccentPreset? accent,
     AppThemeMode? themeMode,
-    UiStyle? uiStyle,
     bool? useDynamicColor,
     bool? highContrastDark,
     bool? detailDynamicTheme,
     bool? detailDynamicGradient,
+    bool? autoCheckUpdates,
     DownloadPreference? download,
   }) {
     final nextPlayer = hwDec != null
@@ -73,12 +72,12 @@ class AppSettings {
       danmaku: danmaku ?? this.danmaku,
       accent: accent ?? this.accent,
       themeMode: themeMode ?? this.themeMode,
-      uiStyle: uiStyle ?? this.uiStyle,
       useDynamicColor: useDynamicColor ?? this.useDynamicColor,
       highContrastDark: highContrastDark ?? this.highContrastDark,
       detailDynamicTheme: detailDynamicTheme ?? this.detailDynamicTheme,
       detailDynamicGradient:
           detailDynamicGradient ?? this.detailDynamicGradient,
+      autoCheckUpdates: autoCheckUpdates ?? this.autoCheckUpdates,
       download: download ?? this.download,
     );
   }
@@ -122,11 +121,11 @@ class SettingsStore extends ValueNotifier<AppSettings> {
             : _danmakuFrom(danmakuJson),
         accent: AccentPreset.fromKey(map['accent']?.toString()),
         themeMode: AppThemeMode.fromId(map['themeMode']?.toString()),
-        uiStyle: UiStyle.fromId(map['uiStyle']?.toString()),
         useDynamicColor: asBool(map['useDynamicColor']),
         highContrastDark: asBool(map['highContrastDark']),
         detailDynamicTheme: asBool(map['detailDynamicTheme']),
         detailDynamicGradient: asBool(map['detailDynamicGradient']),
+        autoCheckUpdates: asBool(map['autoCheckUpdates'], fallback: true),
         download: DownloadPreference.fromJson(map['download']),
       );
     } on Object {
@@ -182,11 +181,11 @@ class SettingsStore extends ValueNotifier<AppSettings> {
           'showStatsByDefault': next.showStatsByDefault,
           'accent': next.accent.key,
           'themeMode': next.themeMode.id,
-          'uiStyle': next.uiStyle.id,
           'useDynamicColor': next.useDynamicColor,
           'highContrastDark': next.highContrastDark,
           'detailDynamicTheme': next.detailDynamicTheme,
           'detailDynamicGradient': next.detailDynamicGradient,
+          'autoCheckUpdates': next.autoCheckUpdates,
           'download': next.download.toJson(),
           'danmaku': {
             'enabled': next.danmaku.enabled,

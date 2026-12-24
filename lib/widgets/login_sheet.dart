@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../design/app_controls.dart';
 import '../design/app_sheet.dart';
 
 import '../app_scope.dart';
@@ -138,13 +139,13 @@ class _LoginSheetState extends State<LoginSheet> {
                 ),
               ],
               const SizedBox(height: 16),
-              M3ETextField(
+              AppTextField(
                 controller: _account,
                 label: '账号',
                 leading: const Icon(M3EIcons.person_outline_rounded, size: 20),
               ),
               const SizedBox(height: 12),
-              M3ETextField(
+              AppTextField(
                 controller: _password,
                 label: '密码',
                 obscureText: true,
@@ -184,7 +185,7 @@ class _LoginSheetState extends State<LoginSheet> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    M3ESwitch(
+                    AppSwitch(
                       value: _remember,
                       onChanged: (value) => setState(() => _remember = value),
                     ),
@@ -205,10 +206,10 @@ class _LoginSheetState extends State<LoginSheet> {
               const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
-                child: M3EButton.filled(
+                child: AppButton.filled(
                   onPressed: _loading ? null : _submit,
                   child: _loading
-                      ? const M3EProgressIndicator.circular(
+                      ? const AppProgressIndicator.circular(
                           size: 18,
                           strokeWidth: 2,
                         )

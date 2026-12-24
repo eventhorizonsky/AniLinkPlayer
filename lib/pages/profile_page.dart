@@ -1,28 +1,33 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
+import '../data/settings_store.dart';
+import '../design/app_controls.dart';
 import '../design/app_dialog.dart';
-import '../design/app_surface.dart';
+import '../design/app_menu.dart';
 import '../models/paged.dart';
 import '../models/user_profile.dart';
-import '../utils/breakpoints.dart';
+import '../theme.dart' show AppThemeMode;
 import '../widgets/login_sheet.dart';
 import '../widgets/skeleton.dart';
-import 'follows_page.dart';
+import 'about_settings_page.dart';
 import 'downloads_page.dart';
+import 'follows_page.dart';
 import 'history_page.dart';
 import 'message_center_page.dart';
 import 'my_danmaku_page.dart';
 import 'settings_page.dart';
+import 'theme_settings_page.dart';
 
-/// 「我的」页（对齐网页端 `Profile.vue`）。
+/// 「我的」页。
 ///
-/// 结构：用户卡片 → 四项统计 → 功能入口。
-/// 右上角齿轮进**客户端设置**（这是用户要求的入口位置：设置属于 App
-/// 而不是某个功能，放在「我的」右上角是通行做法，也省掉一个底部 Tab）。
+/// 布局参考 novelia 的个人页：
+/// 账号卡（角色、用户名、账号操作、头像、账号权限）→ 两张主功能卡
+/// （观看历史 / 下载管理）→ 三宫格快捷入口 → 偏好与数据 → 帮助与关于。
+/// 宽屏（≥840dp）自动切成左右两栏，避免卡片被拉成很宽的一条。
 class ProfileOverviewPage extends StatefulWidget {
   const ProfileOverviewPage({super.key});
 
@@ -34,6 +39,7 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
   UserInfo? _user;
   ProfileStats _stats = const ProfileStats();
   bool _loading = true;
+  bool _permissionsExpanded = false;
 
   @override
   void initState() {
@@ -87,19 +93,20 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final auth = AppScope.of(context).auth;
+    final scope = AppScope.of(context);
+    final auth = scope.auth;
+    final settings = scope.settings.value;
 
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppTopBar(
         titleText: '我的',
-        // 本页是底部导航的一个 Tab，不是被 push 出来的子页：
-        // 左上角出现返回箭头会让人以为「按了会回上一页」，实际什么都没发生。
+        // 本页是底部导航的一个 Tab，不是被 push 出来的子页。
         automaticallyImplyLeading: false,
         actions: [
-          M3EIconButton(
+          AppIconButton(
             variant: M3EIconButtonVariant.standard,
             onPressed: () => unawaited(_openSettings()),
-            icon: const Icon(M3EIcons.settings_rounded),
+            icon: const Icon(M3EIcons.tune_rounded),
             tooltip: '设置',
           ),
           const SizedBox(width: 4),
@@ -108,26 +115,18 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
       body: ValueListenableBuilder(
         valueListenable: auth,
         builder: (context, state, _) {
-          return M3ERefreshIndicator(
+          return AppRefreshIndicator(
             onRefresh: _load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              // 底部必须让开导航栏。液态玻璃风格的底栏是**浮在内容之上**的
-              // （`extendBody: true`），而 Flutter 只在 `MediaQuery.padding`
-              // 里把它的高度告诉子树——不主动消费这个 padding，列表最后
-              // 那几行（「媒体库管理」）就永远压在玻璃下面，既看不见也
-              // 点不到，滚动到底也没用。
               padding: EdgeInsets.only(
                 bottom: 32 + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
                 if (_loading)
                   const ProfileSkeleton()
-                else ...[
-                  _buildUserCard(theme, state.isLoggedIn),
-                  _buildStats(theme),
-                  _buildEntries(theme),
-                ],
+                else
+                  _buildDashboard(theme, state.isLoggedIn, settings),
               ],
             ),
           );
@@ -136,113 +135,516 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
     );
   }
 
-  Widget _buildUserCard(ThemeData theme, bool loggedIn) {
-    final user = _user;
-    final name = user?.username ?? '未登录';
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      // MD3 Card（filled 变体）：`surfaceContainerLow` 底色、12dp 圆角、
-      // 无阴影。之前那版是自绘 `Container(surfaceContainerHighest)`，
-      // 角标半径和色调都是拍脑袋定的，和系统其它卡片对不上。
-      child: AppSurface(
-        role: SurfaceRole.group,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
-          child: Row(
-            children: [
-              // MD3 头像：`primaryContainer` 底 + `onPrimaryContainer` 字，
-              // 而不是自己调 `primary.withValues(0.18)` 的透明度——
-              // 半透明色压在卡片底色上会随主题变化糊成灰。
-              Container(
-                width: 58,
-                height: 58,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: theme.colorScheme.primaryContainer,
-                ),
-                child: Text(
-                  user?.initial ?? '用',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.onPrimaryContainer,
+  Widget _buildDashboard(ThemeData theme, bool loggedIn, AppSettings settings) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 840;
+        final account = _buildAccountCard(theme, loggedIn);
+        final reading = _buildReadingCards(theme);
+        final shortcuts = _buildShortcuts(theme);
+        final preferences = _buildPreferences(theme, settings);
+        final about = _buildAboutCard(theme);
+        final content = wide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        account,
+                        const SizedBox(height: 16),
+                        reading,
+                        const SizedBox(height: 16),
+                        shortcuts,
+                      ],
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 14),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        preferences,
+                        const SizedBox(height: 16),
+                        about,
+                      ],
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                children: [
+                  account,
+                  const SizedBox(height: 16),
+                  reading,
+                  const SizedBox(height: 16),
+                  shortcuts,
+                  const SizedBox(height: 20),
+                  preferences,
+                  const SizedBox(height: 16),
+                  about,
+                ],
+              );
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: content,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 账号卡
+  // ---------------------------------------------------------------------------
+
+  Widget _buildAccountCard(ThemeData theme, bool loggedIn) {
+    final scheme = theme.colorScheme;
+    final user = _user;
+    final name = user?.username ?? (loggedIn ? '已登录用户' : '未登录');
+    final role = user?.roleLabel ?? (loggedIn ? '已登录' : '阅读账户');
+    final subtitle =
+        user?.email ?? (loggedIn ? '已登录 AniLink 账号' : '登录后可同步追番与播放记录');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        if (user != null) ...[
-                          const SizedBox(width: 8),
-                          // 用 M3E 的 `Chip` 展示角色标签，
-                          // 而不是手搓一个带圆角的彩色小方块。
-                          M3EChip(label: user.roleLabel),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
                     Text(
-                      user?.email ?? (loggedIn ? '' : '登录后可同步追番与播放记录'),
-                      maxLines: 1,
+                      role,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.15,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: scheme.onSurfaceVariant,
+                        height: 1.35,
                       ),
                     ),
-                    if (user?.bangumiBound == true) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            M3EIcons.link_rounded,
-                            size: 12,
-                            color: theme.colorScheme.tertiary,
-                          ),
-                          const SizedBox(width: 3),
-                          Flexible(
-                            child: Text(
-                              'Bangumi：${user!.bangumiNickname ?? user.bangumiUsername ?? '已绑定'}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.tertiary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
                   ],
                 ),
               ),
-              if (!loggedIn)
-                M3EButton.tonal(
-                  onPressed: () => unawaited(_login()),
-                  child: const Text('登录'),
-                )
-              else
-                M3EIconButton(
-                  variant: M3EIconButtonVariant.standard,
-                  onPressed: () => unawaited(_logout()),
-                  icon: const Icon(M3EIcons.logout_rounded),
-                  tooltip: '退出登录',
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (loggedIn) ...[
+                    _buildAccountMenu(),
+                    const SizedBox(height: 2),
+                  ],
+                  _buildAvatar(theme, user),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (!loggedIn)
+            SizedBox(
+              width: double.infinity,
+              child: AppButton.tonal(
+                onPressed: () => unawaited(_login()),
+                child: const Text('登录 / 注册'),
+              ),
+            )
+          else
+            _buildPermissions(theme, user),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccountMenu() {
+    return Builder(
+      builder: (anchorContext) => AppIconButton(
+        variant: M3EIconButtonVariant.standard,
+        onPressed: () async {
+          final action = await showAppMenuAt<String>(
+            context: context,
+            anchorContext: anchorContext,
+            items: const [
+              AppMenuItem<String>(
+                value: 'logout',
+                label: '退出登录',
+                icon: M3EIcons.logout_rounded,
+                destructive: true,
+              ),
+            ],
+          );
+          if (action == 'logout' && mounted) unawaited(_logout());
+        },
+        icon: const Icon(M3EIcons.more_horiz_rounded, size: 24),
+        tooltip: '账号操作',
+      ),
+    );
+  }
+
+  Widget _buildAvatar(ThemeData theme, UserInfo? user) {
+    final scheme = theme.colorScheme;
+    return Container(
+      width: 84,
+      height: 84,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Text(
+        user?.initial ?? '用',
+        style: TextStyle(
+          fontSize: 32,
+          fontWeight: FontWeight.w700,
+          color: scheme.onPrimaryContainer,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPermissions(ThemeData theme, UserInfo? user) {
+    final scheme = theme.colorScheme;
+    final active = user?.isActive != false;
+    final bangumiBound = user?.bangumiBound == true;
+    return Material(
+      color: scheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () =>
+                setState(() => _permissionsExpanded = !_permissionsExpanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Icon(
+                    M3EIcons.verified_user_rounded,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '账号权限',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  AnimatedRotation(
+                    turns: _permissionsExpanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: Icon(
+                      M3EIcons.expand_more_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            alignment: Alignment.topCenter,
+            child: _permissionsExpanded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Column(
+                      children: [
+                        Divider(
+                          height: 1,
+                          color: scheme.outlineVariant.withValues(alpha: 0.5),
+                        ),
+                        const SizedBox(height: 10),
+                        _permissionRow(
+                          theme,
+                          label: '账号状态',
+                          value: active ? '正常' : '受限',
+                          available: active,
+                        ),
+                        const SizedBox(height: 8),
+                        _permissionRow(
+                          theme,
+                          label: 'Bangumi 绑定',
+                          value: bangumiBound ? '已绑定' : '未绑定',
+                          available: bangumiBound,
+                        ),
+                        const SizedBox(height: 8),
+                        _permissionRow(
+                          theme,
+                          label: '追番同步',
+                          value: '可用',
+                          available: true,
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _permissionRow(
+    ThemeData theme, {
+    required String label,
+    required String value,
+    required bool available,
+  }) {
+    final scheme = theme.colorScheme;
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
+        Icon(
+          available
+              ? M3EIcons.check_circle_rounded
+              : M3EIcons.lock_outline_rounded,
+          size: 18,
+          color: available ? scheme.primary : scheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          value,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: available ? scheme.onSurface : scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 两张主功能卡
+  // ---------------------------------------------------------------------------
+
+  Widget _buildReadingCards(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final history = _featureCard(
+          title: '观看历史',
+          subtitle: '最近观看记录',
+          icon: M3EIcons.history_rounded,
+          background: scheme.primary,
+          foreground: scheme.onPrimary,
+          radius: const BorderRadius.only(
+            topLeft: Radius.circular(28),
+            topRight: Radius.circular(48),
+            bottomRight: Radius.circular(28),
+            bottomLeft: Radius.circular(28),
+          ),
+          onTap: () => unawaited(_openPage((_) => const HistoryPage())),
+        );
+        final downloads = _featureCard(
+          title: '下载管理',
+          subtitle: '下载与离线内容',
+          icon: M3EIcons.download_rounded,
+          background: scheme.secondaryContainer,
+          foreground: scheme.onSecondaryContainer,
+          radius: BorderRadius.circular(28),
+          onTap: () => unawaited(_openPage((_) => const DownloadsPage())),
+        );
+        if (constraints.maxWidth < 300) {
+          return Column(
+            children: [history, const SizedBox(height: 12), downloads],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(flex: 112, child: history),
+            const SizedBox(width: 12),
+            Expanded(flex: 100, child: downloads),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _featureCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color background,
+    required Color foreground,
+    required BorderRadius radius,
+    required VoidCallback onTap,
+  }) {
+    return SizedBox(
+      height: 168,
+      child: Material(
+        color: background,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, size: 28, color: foreground),
+                    const Spacer(),
+                    Icon(
+                      M3EIcons.arrow_forward_rounded,
+                      size: 20,
+                      color: foreground,
+                    ),
+                  ],
                 ),
+                const Spacer(),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 22,
+                    height: 1.15,
+                    fontWeight: FontWeight.w600,
+                    color: foreground,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.3,
+                    color: foreground.withValues(alpha: 0.82),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 三宫格快捷入口
+  // ---------------------------------------------------------------------------
+
+  Widget _buildShortcuts(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final items = <(IconData, String, String, WidgetBuilder)>[
+      (
+        M3EIcons.bookmark_rounded,
+        '我的追番',
+        _countLabel(_stats.follows, '部追番'),
+        (_) => const FollowsPage(),
+      ),
+      (
+        M3EIcons.comment_rounded,
+        '我的弹幕',
+        _countLabel(_stats.danmaku, '条'),
+        (_) => const MyDanmakuPage(),
+      ),
+      (
+        M3EIcons.notifications_rounded,
+        '消息中心',
+        _countLabel(_stats.unread, '条未读'),
+        (_) => const MessageCenterPage(),
+      ),
+    ];
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(28),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Row(
+          children: [
+            for (final item in items)
+              Expanded(
+                child: _shortcutTile(
+                  theme,
+                  icon: item.$1,
+                  title: item.$2,
+                  detail: item.$3,
+                  onTap: () => unawaited(_openPage(item.$4)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _shortcutTile(
+    ThemeData theme, {
+    required IconData icon,
+    required String title,
+    required String detail,
+    required VoidCallback onTap,
+  }) {
+    final scheme = theme.colorScheme;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 24, color: scheme.primary),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                detail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
         ),
@@ -250,135 +652,119 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
     );
   }
 
-  Widget _buildStats(ThemeData theme) {
-    final entries = <(String, String, IconData, int?, WidgetBuilder)>[
-      (
-        '追番',
-        'active',
-        M3EIcons.bookmark_rounded,
-        _stats.follows,
-        (_) => const FollowsPage(),
-      ),
-      (
-        '观看历史',
-        'history',
-        M3EIcons.history_rounded,
-        _stats.history,
-        (_) => const HistoryPage(),
-      ),
-      (
-        '弹幕',
-        'danmaku',
-        M3EIcons.comment_rounded,
-        _stats.danmaku,
-        (_) => const MyDanmakuPage(),
-      ),
-      (
-        '未读消息',
-        'messages',
-        M3EIcons.notifications_rounded,
-        _stats.unread,
-        (_) => const MessageCenterPage(),
-      ),
-    ];
+  static String _countLabel(int? value, String unit) =>
+      '${value ?? '--'} $unit';
 
-    // 手写两列/四列布局而不是 shrinkWrap GridView：
-    //
-    // `GridView(shrinkWrap: true)` 走 `ShrinkWrappingViewport`，其
-    // scrollExtent 会**虚高一截**（sliver 的 geometry 修正量被算进
-    // 总高度），在「我的」页表现为主内容与「功能入口」之间凭空多出
-    // 一段 80dp 的空白——卡片怎么收紧都消不掉（已实测两轮）。
-    // 统计卡只有 4 张、列数只有 2/4 两种，`Wrap` 的 intrinsic 高度
-    // 是精确的，行为没有任何歧义。
-    final crossAxisCount = windowSizeOf(context).isTabletLike ? 4 : 2;
+  // ---------------------------------------------------------------------------
+  // 偏好与数据 / 帮助与关于
+  // ---------------------------------------------------------------------------
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final availableWidth = constraints.maxWidth;
-          final cellWidth =
-              (availableWidth - (crossAxisCount - 1) * 10) / crossAxisCount;
-          return Wrap(
-            spacing: 10,
-            runSpacing: 10,
+  Widget _buildPreferences(ThemeData theme, AppSettings settings) {
+    final scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          child: Text(
+            '偏好与数据',
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Material(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
             children: [
-              for (final entry in entries)
-                SizedBox(
-                  width: cellWidth,
-                  height: 58,
-                  child: _statCard(
-                    theme,
-                    label: entry.$1,
-                    value: entry.$4,
-                    icon: entry.$3,
-                    onTap: () => unawaited(
-                      Navigator.of(context)
-                          .push(MaterialPageRoute<void>(builder: entry.$5)),
-                    ),
-                  ),
-                ),
+              _preferenceRow(
+                theme,
+                icon: M3EIcons.tune_rounded,
+                title: '设置',
+                subtitle: '播放、外观与下载',
+                onTap: () => unawaited(_openSettings()),
+              ),
+              Divider(
+                height: 1,
+                indent: 18,
+                endIndent: 18,
+                color: scheme.outlineVariant.withValues(alpha: 0.45),
+              ),
+              _preferenceRow(
+                theme,
+                icon: M3EIcons.palette_rounded,
+                title: '主题与色彩',
+                subtitle:
+                    '${settings.accent.label} · ${_modeLabel(settings.themeMode)}',
+                onTap: () => unawaited(_openTheme()),
+              ),
             ],
-          );
-        },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAboutCard(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: _preferenceRow(
+        theme,
+        icon: M3EIcons.info_outline_rounded,
+        title: '帮助与关于',
+        subtitle: '版本、更新与开源许可',
+        onTap: () => unawaited(_openAbout()),
       ),
     );
   }
 
-  Widget _statCard(
+  Widget _preferenceRow(
     ThemeData theme, {
-    required String label,
-    required int? value,
     required IconData icon,
+    required String title,
+    required String subtitle,
     required VoidCallback onTap,
   }) {
-    // MD3 Card（filled）+ `secondaryContainer` 图标底座。
-    // 之前那是 `Material` + 自绘圆角 + 半透明强调色，视觉上是一张
-    // 「网页端统计块」，跟 Material 的 surface 层级体系没有关系。
-    return AppSurface(
-      role: SurfaceRole.card,
+    final scheme = theme.colorScheme;
+    return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         child: Row(
-          // 撑满格子高度（58dp），图标与文字垂直居中——
-          // 缺 stretch 时 Row 的高度只由内容决定，玻璃风格下
-          // `AppSurface` 的按压高亮层会只盖住内容那一截。
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                icon,
-                size: 18,
-                color: theme.colorScheme.onSecondaryContainer,
-              ),
-            ),
-            const SizedBox(width: 10),
+            Icon(icon, size: 24, color: scheme.primary),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    value == null ? '--' : '$value',
+                    title,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
+                  const SizedBox(height: 4),
                   Text(
-                    label,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
+            ),
+            Icon(
+              M3EIcons.chevron_right_rounded,
+              size: 20,
+              color: scheme.onSurfaceVariant,
             ),
           ],
         ),
@@ -386,94 +772,38 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
     );
   }
 
-  Widget _buildEntries(ThemeData theme) {
-    final entries = <(IconData, String, String, WidgetBuilder)>[
-      (
-        M3EIcons.download_for_offline_rounded,
-        '下载中心',
-        '离线缓存 · 断网可看',
-        (_) => const DownloadsPage(),
-      ),
-      (M3EIcons.history_rounded, '观看历史', '继续上次的播放', (_) => const HistoryPage()),
-      (
-        M3EIcons.bookmark_rounded,
-        '我的追番',
-        '管理收藏与观看状态',
-        (_) => const FollowsPage(),
-      ),
-      (
-        M3EIcons.comment_rounded,
-        '我的弹幕',
-        '查看发过的弹幕',
-        (_) => const MyDanmakuPage(),
-      ),
-      (
-        M3EIcons.notifications_rounded,
-        '消息中心',
-        '剧集更新与系统通知',
-        (_) => const MessageCenterPage(),
-      ),
-    ];
+  static String _modeLabel(AppThemeMode mode) => switch (mode) {
+    AppThemeMode.light => '浅色',
+    AppThemeMode.dark => '深色',
+    AppThemeMode.system => '自动',
+  };
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 6),
-            child: Text(
-              '功能入口',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          // 一列 M3E 列表项：分隔线由 `M3EListItem.showDivider` 给出，
-          // 图标/标题/副标题全部走 M3E 的排版尺度。
-          AppSurface(
-            role: SurfaceRole.group,
-            child: Column(
-              children: [
-                for (var i = 0; i < entries.length; i++)
-                  M3EListItem(
-                    headline: entries[i].$2,
-                    supportingText: entries[i].$3,
-                    leading: Icon(
-                      entries[i].$1,
-                      size: 22,
-                      color: theme.colorScheme.primary,
-                    ),
-                    trailing: Icon(
-                      M3EIcons.chevron_right_rounded,
-                      size: 20,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    showDivider: i < entries.length - 1,
-                    onTap: () => unawaited(_openEntry(entries[i])),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  // ---------------------------------------------------------------------------
+  // 导航
+  // ---------------------------------------------------------------------------
 
-  /// 打开一个功能入口。
-  Future<void> _openEntry(
-    (IconData, String, String, WidgetBuilder) entry,
-  ) async {
-    final builder = entry.$4;
+  Future<void> _openPage(WidgetBuilder builder) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: builder));
-    // 从历史/追番/弹幕页回来时统计数字可能变了，顺手刷新一次。
     if (mounted) unawaited(_load());
   }
 
   Future<void> _openSettings() async {
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openTheme() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ThemeSettingsPage()));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openAbout() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const AboutPage()));
+    if (mounted) setState(() {});
   }
 
   Future<void> _login() async {
@@ -491,6 +821,9 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
     );
     if (confirmed != true || !mounted) return;
     await AppScope.of(context).auth.logout();
-    if (mounted) unawaited(_load());
+    if (mounted) {
+      setState(() => _permissionsExpanded = false);
+      unawaited(_load());
+    }
   }
 }

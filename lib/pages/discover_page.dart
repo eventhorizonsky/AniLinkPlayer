@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../design/app_controls.dart';
 import '../app_scope.dart';
 import '../design/app_search_field.dart';
 import '../design/app_snackbar.dart';
@@ -56,10 +57,10 @@ class _DiscoverPageState extends State<DiscoverPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const M3EAppBar.top(titleText: '发现'),
+      appBar: const AppTopBar(titleText: '发现'),
       body: Column(
         children: [
-          M3ETabs(
+          AppTabs(
             // 5 个 Tab 在窄屏上一行放不下，改成可滚动，
             // 避免文字被压成两行或省略号。
             scrollable: true,
@@ -69,11 +70,11 @@ class _DiscoverPageState extends State<DiscoverPage> {
             selectedIndex: _tab,
             onTabSelected: (index) => setState(() => _tab = index),
             tabs: const [
-              M3ETab(label: '媒体库检索'),
-              M3ETab(label: '番剧资料库'),
-              M3ETab(label: '排行榜'),
-              M3ETab(label: '新番时间表'),
-              M3ETab(label: '猜你喜欢'),
+              AppTab(label: '媒体库检索'),
+              AppTab(label: '番剧资料库'),
+              AppTab(label: '排行榜'),
+              AppTab(label: '新番时间表'),
+              AppTab(label: '猜你喜欢'),
             ],
           ),
           Expanded(
@@ -267,7 +268,7 @@ class _AnimeSearchTabState extends State<AnimeSearchTab> {
               leadingIcon: M3EIcons.search_rounded,
               trailing: _input.text.isEmpty
                   ? null
-                  : M3EIconButton(
+                  : AppIconButton(
                       variant: M3EIconButtonVariant.standard,
                       size: M3EIconButtonSize.xs,
                       icon: const Icon(M3EIcons.close_rounded, size: 18),
@@ -277,7 +278,7 @@ class _AnimeSearchTabState extends State<AnimeSearchTab> {
             ),
           ),
           const SizedBox(width: 8),
-          M3EButton.filled(
+          AppButton.filled(
             onPressed: _loading ? null : _submit,
             decoration: M3EButtonDecoration(
               minimumSize: const Size(64, 44),
@@ -300,7 +301,7 @@ class _AnimeSearchTabState extends State<AnimeSearchTab> {
     final error = _error;
     final items = _page.items;
 
-    return M3ERefreshIndicator(
+    return AppRefreshIndicator(
       onRefresh: _reload,
       child: CustomScrollView(
         controller: _scroll,
@@ -616,7 +617,7 @@ class _BangumiLibraryTabState extends State<BangumiLibraryTab> {
             leadingIcon: M3EIcons.storage_rounded,
             trailing: _input.text.isEmpty
                 ? null
-                : M3EIconButton(
+                : AppIconButton(
                     variant: M3EIconButtonVariant.standard,
                     size: M3EIconButtonSize.xs,
                     icon: const Icon(M3EIcons.close_rounded, size: 18),
@@ -670,7 +671,7 @@ class _BangumiLibraryTabState extends State<BangumiLibraryTab> {
                       ),
                     ),
                   ),
-                  M3EButton.text(
+                  AppButton.text(
                     onPressed: _clearSearch,
                     size: M3EButtonSize.xs,
                     child: const Text('返回季度浏览'),
@@ -691,7 +692,7 @@ class _BangumiLibraryTabState extends State<BangumiLibraryTab> {
     final error = _searchError ?? _error;
     final items = _items;
 
-    return M3ERefreshIndicator(
+    return AppRefreshIndicator(
       onRefresh: () async {
         if (_keyword.isNotEmpty) {
           await _search();
@@ -777,7 +778,7 @@ class _BangumiLibraryTabState extends State<BangumiLibraryTab> {
   }
 }
 
-/// 紧凑的下拉选择器（年份/月份/排序/类型），基于 [M3EDropdownMenu]。
+/// 紧凑的下拉选择器（年份/月份/排序/类型），基于 [AppDropdownMenu]。
 class _SeasonDropdown<T> extends StatefulWidget {
   const _SeasonDropdown({
     required this.label,
@@ -831,7 +832,7 @@ class _SeasonDropdownState<T> extends State<_SeasonDropdown<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return M3EDropdownMenu<T>(
+    return AppDropdownMenu<T>(
       controller: _controller,
       items: _menuItems,
       singleSelect: true,
@@ -1122,7 +1123,7 @@ class _BangumiRankTabState extends State<BangumiRankTab> {
                 onChanged: (value) => _applyFilter(() => _platform = value),
               ),
               const Spacer(),
-              M3EIconButton(
+              AppIconButton(
                 variant: _expanded
                     ? M3EIconButtonVariant.tonal
                     : M3EIconButtonVariant.standard,
@@ -1137,7 +1138,7 @@ class _BangumiRankTabState extends State<BangumiRankTab> {
                 tooltip: _expanded ? '收起筛选' : '更多筛选',
               ),
               if (_hasFilter)
-                M3EIconButton(
+                AppIconButton(
                   variant: M3EIconButtonVariant.standard,
                   size: M3EIconButtonSize.xs,
                   onPressed: _reset,
@@ -1220,7 +1221,7 @@ class _BangumiRankTabState extends State<BangumiRankTab> {
     final error = _error;
     final items = _page.items;
 
-    return M3ERefreshIndicator(
+    return AppRefreshIndicator(
       onRefresh: _reload,
       child: CustomScrollView(
         controller: _scroll,
@@ -1353,7 +1354,7 @@ class _FilterChipGroup extends StatelessWidget {
             separatorBuilder: (_, _) => const SizedBox(width: 6),
             itemBuilder: (context, index) {
               final option = options[index];
-              return M3EChip(
+              return AppChip(
                 type: M3EChipType.filter,
                 label: option,
                 selected: option == selected,
@@ -1458,7 +1459,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
               final isToday = index == DateTime.now().weekday % 7;
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                child: M3EChip(
+                child: AppChip(
                   type: M3EChipType.filter,
                   label:
                       '${ScheduleAnime.weekdayLabels[index]}  $count'
@@ -1471,7 +1472,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
           ),
         ),
         Expanded(
-          child: M3ERefreshIndicator(
+          child: AppRefreshIndicator(
             onRefresh: _load,
             child: list.isEmpty
                 ? ListView(
@@ -1681,7 +1682,7 @@ class _RecommendTabState extends State<RecommendTab> {
                   ],
                 ),
               ),
-              M3EButton.icon(
+              AppButton.icon(
                 style: M3EButtonStyle.text,
                 size: M3EButtonSize.sm,
                 onPressed: _generating ? null : () => unawaited(_generate()),
@@ -1689,7 +1690,7 @@ class _RecommendTabState extends State<RecommendTab> {
                     ? const SizedBox(
                         width: 14,
                         height: 14,
-                        child: M3EProgressIndicator.circular(
+                        child: AppProgressIndicator.circular(
                           size: 14,
                           strokeWidth: 1.8,
                         ),
@@ -1701,7 +1702,7 @@ class _RecommendTabState extends State<RecommendTab> {
           ),
         ),
         Expanded(
-          child: M3ERefreshIndicator(
+          child: AppRefreshIndicator(
             onRefresh: _load,
             child: _items.isEmpty
                 ? ListView(

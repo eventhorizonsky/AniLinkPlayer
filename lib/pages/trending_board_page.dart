@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../design/app_tappable.dart';
+import '../design/app_controls.dart';
+import '../design/app_surface.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
 
@@ -71,7 +72,7 @@ class _TrendingBoardPageState extends State<TrendingBoardPage> {
 
     return Scaffold(
       appBar: SecondaryAppBar(title: widget.title, showHome: false),
-      body: M3ERefreshIndicator(
+      body: AppRefreshIndicator(
         onRefresh: _refresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -139,112 +140,107 @@ class _RankRow extends StatelessWidget {
     final theme = Theme.of(context);
     final top = rank <= 3;
 
-    return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(13),
-      clipBehavior: Clip.antiAlias,
-      child: AppTappable(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(9),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 28,
-                child: Text(
-                  '$rank',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: top ? 17 : 14,
-                    fontWeight: FontWeight.w700,
-                    color: top
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.7,
-                          ),
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+    return AppSurface(
+      role: SurfaceRole.card,
+      radius: 18,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(9),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 28,
+              child: Text(
+                '$rank',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: top ? 17 : 14,
+                  fontWeight: FontWeight.w700,
+                  color: top
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.7,
+                        ),
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-              const SizedBox(width: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(7),
-                child: SizedBox(
-                  width: 48,
-                  height: 68,
-                  child: RemoteImage(
-                    url: item.imageUrl,
-                    fit: BoxFit.cover,
-                    seed: item.animeId,
-                  ),
+            ),
+            const SizedBox(width: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: SizedBox(
+                width: 48,
+                height: 68,
+                child: RemoteImage(
+                  url: item.imageUrl,
+                  fit: BoxFit.cover,
+                  seed: item.animeId,
                 ),
               ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      item.animeTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.3,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurface,
-                      ),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    item.animeTitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface,
                     ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        if (item.rating != null) ...[
-                          const Icon(
-                            M3EIcons.star_rounded,
-                            size: 12,
-                            color: Color(0xFFFBBF24),
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      if (item.rating != null) ...[
+                        const Icon(
+                          M3EIcons.star_rounded,
+                          size: 12,
+                          color: Color(0xFFFBBF24),
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          item.rating!.toStringAsFixed(1),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
-                          const SizedBox(width: 2),
-                          Text(
-                            item.rating!.toStringAsFixed(1),
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(width: 9),
-                        ],
-                        if (item.heatLabel != null) ...[
-                          Icon(
-                            M3EIcons.local_fire_department_rounded,
-                            size: 12,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: 2),
-                          Text(
-                            '${item.heatLabel} 热度',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+                        ),
+                        const SizedBox(width: 9),
                       ],
-                    ),
-                  ],
-                ),
+                      if (item.heatLabel != null) ...[
+                        Icon(
+                          M3EIcons.local_fire_department_rounded,
+                          size: 12,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          '${item.heatLabel} 热度',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ),
-              Icon(
-                M3EIcons.chevron_right_rounded,
-                size: 19,
-                color: theme.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.5,
-                ),
-              ),
-            ],
-          ),
+            ),
+            Icon(
+              M3EIcons.chevron_right_rounded,
+              size: 19,
+              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
+          ],
         ),
       ),
     );
@@ -262,7 +258,7 @@ class HomeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3EIconButton(
+    return AppIconButton(
       variant: M3EIconButtonVariant.standard,
       tooltip: tooltip,
       icon: const Icon(M3EIcons.home_outlined),
@@ -306,14 +302,14 @@ class SecondaryAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final canPop = Navigator.of(context).canPop();
 
-    return M3EAppBar.top(
+    return AppTopBar(
       // M3EAppBar 的 leading 槽位只容纳单个 48dp 圆钮；返回 + 回首页两个
       // 按钮放进 title 槽，避免第二个按钮被裁掉或与标题重叠。
       title: Row(
         mainAxisSize: MainAxisSize.max,
         children: [
           if (canPop)
-            M3EIconButton(
+            AppIconButton(
               variant: M3EIconButtonVariant.standard,
               size: M3EIconButtonSize.sm,
               onPressed: () => Navigator.of(context).maybePop(),
@@ -321,7 +317,7 @@ class SecondaryAppBar extends StatelessWidget implements PreferredSizeWidget {
               tooltip: '返回',
             ),
           if (showHome)
-            M3EIconButton(
+            AppIconButton(
               variant: M3EIconButtonVariant.standard,
               size: M3EIconButtonSize.sm,
               onPressed: () => popToHome(context),

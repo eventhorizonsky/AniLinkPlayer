@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/app_controls.dart';
 import '../app_scope.dart';
 import '../design/app_dialog.dart';
 import '../design/app_menu.dart';
 import '../design/app_snackbar.dart';
-import '../design/design_tokens.dart';
 import '../data/server_profile.dart';
 import '../data/server_store.dart';
 import '../data/site_name_resolver.dart';
@@ -107,37 +107,33 @@ class _ServerListPageState extends State<ServerListPage> {
         );
 
         final fab = _tab == 0 && !state.isEmpty ? _buildFab() : null;
-        final isGlass = AppDesign.of(context).isGlass;
-
         if (!shouldUseNavigationRail(context)) {
+          final bar = AppBottomNavigation(
+            selectedIndex: _tab,
+            onDestinationSelected: (value) => setState(() => _tab = value),
+            destinations: const [
+              AppNavDestination(
+                icon: M3EIcons.dns_outlined,
+                selectedIcon: M3EIcons.dns_rounded,
+                label: '服务器',
+              ),
+              AppNavDestination(
+                icon: M3EIcons.download_for_offline_outlined,
+                selectedIcon: M3EIcons.download_for_offline_rounded,
+                label: '下载',
+              ),
+              AppNavDestination(
+                icon: M3EIcons.settings_outlined,
+                selectedIcon: M3EIcons.settings_rounded,
+                label: '设置',
+              ),
+            ],
+          );
           return Scaffold(
             appBar: appBar,
             body: body,
             floatingActionButton: fab,
-            bottomNavigationBar: M3ENavigationBar(
-              selectedIndex: _tab,
-              onDestinationSelected: (value) => setState(() => _tab = value),
-              labelBehavior: M3ENavBarLabelBehavior.alwaysShow,
-              backgroundColor: isGlass ? Colors.transparent : null,
-              indicatorColor: isGlass ? Colors.transparent : null,
-              destinations: const [
-                M3ENavigationBarDestination(
-                  icon: Icon(M3EIcons.dns_outlined),
-                  selectedIcon: Icon(M3EIcons.dns_rounded),
-                  label: '服务器',
-                ),
-                M3ENavigationBarDestination(
-                  icon: Icon(M3EIcons.download_for_offline_outlined),
-                  selectedIcon: Icon(M3EIcons.download_for_offline_rounded),
-                  label: '下载',
-                ),
-                M3ENavigationBarDestination(
-                  icon: Icon(M3EIcons.settings_outlined),
-                  selectedIcon: Icon(M3EIcons.settings_rounded),
-                  label: '设置',
-                ),
-              ],
-            ),
+            bottomNavigationBar: bar,
           );
         }
 
@@ -151,40 +147,25 @@ class _ServerListPageState extends State<ServerListPage> {
           floatingActionButton: fab,
           body: Row(
             children: [
-              // 两种风格共用 M3ENavigationRail；玻璃风格只通过主题的
-              // 透明底色透出玻璃，不再使用 Material 的 NavigationRail。
-              M3ENavigationRail(
-                type: extended
-                    ? M3ENavigationRailType.alwaysExpand
-                    : M3ENavigationRailType.alwaysCollapse,
-                alignment: M3ENavigationRailAlignment.center,
-                labelBehavior: extended
-                    ? M3ENavigationRailLabelBehavior.alwaysShow
-                    : M3ENavigationRailLabelBehavior.onlySelected,
-                showDivider: false,
+              AppNavigationRail(
                 selectedIndex: _tab,
                 onDestinationSelected: (value) => setState(() => _tab = value),
-                sections: const [
-                  M3ENavigationRailSection(
-                    destinations: [
-                      M3ENavigationRailDestination(
-                        icon: Icon(M3EIcons.dns_outlined),
-                        selectedIcon: Icon(M3EIcons.dns_rounded),
-                        label: '服务器',
-                      ),
-                      M3ENavigationRailDestination(
-                        icon: Icon(M3EIcons.download_for_offline_outlined),
-                        selectedIcon: Icon(
-                          M3EIcons.download_for_offline_rounded,
-                        ),
-                        label: '下载',
-                      ),
-                      M3ENavigationRailDestination(
-                        icon: Icon(M3EIcons.settings_outlined),
-                        selectedIcon: Icon(M3EIcons.settings_rounded),
-                        label: '设置',
-                      ),
-                    ],
+                extended: extended,
+                destinations: const [
+                  AppNavDestination(
+                    icon: M3EIcons.dns_outlined,
+                    selectedIcon: M3EIcons.dns_rounded,
+                    label: '服务器',
+                  ),
+                  AppNavDestination(
+                    icon: M3EIcons.download_for_offline_outlined,
+                    selectedIcon: M3EIcons.download_for_offline_rounded,
+                    label: '下载',
+                  ),
+                  AppNavDestination(
+                    icon: M3EIcons.settings_outlined,
+                    selectedIcon: M3EIcons.settings_rounded,
+                    label: '设置',
                   ),
                 ],
               ),
@@ -198,11 +179,11 @@ class _ServerListPageState extends State<ServerListPage> {
   }
 
   PreferredSizeWidget _buildAppBar(ServerState state) {
-    return M3EAppBar.top(
+    return AppTopBar(
       titleText: '服务器',
       actions: [
         if (state.servers.isNotEmpty)
-          M3EButton.icon(
+          AppButton.icon(
             style: M3EButtonStyle.text,
             onPressed: () => _edit(),
             icon: const Icon(M3EIcons.add_rounded, size: 18),
@@ -217,7 +198,7 @@ class _ServerListPageState extends State<ServerListPage> {
   ///
   /// ## 为什么颜色要显式指定
   ///
-  /// M3E 的 `M3EFab` 默认取 `primaryContainer` 当底色、
+  /// M3E 的 `AppFab` 默认取 `primaryContainer` 当底色、
   /// `onPrimaryContainer` 当前景。而本项目的 `primaryContainer` 是
   /// `accent.withValues(alpha: 0.20)`——一个**半透明**的主题色。
   /// 它压在米白背景上，混出来是一块灰褐色，配上纯橙色的加号，
@@ -226,7 +207,7 @@ class _ServerListPageState extends State<ServerListPage> {
   /// 这个按钮是整页唯一的主动作，用 `primary` 实心底 + `onPrimary`
   /// 图标，与顶部「添加」文字按钮、卡片图标保持同一套强调色。
   Widget _buildFab() {
-    return M3EFab(
+    return AppFab(
       onPressed: () => _edit(),
       tooltip: '添加服务器',
       // 整页唯一的主动作：用 primary 实心底 + onPrimary 图标。
@@ -262,7 +243,7 @@ class _ServerListPageState extends State<ServerListPage> {
                 ),
               ),
               const SizedBox(height: 22),
-              M3EButton.filled(
+              AppButton.filled(
                 onPressed: () => _edit(),
                 child: const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
@@ -271,7 +252,7 @@ class _ServerListPageState extends State<ServerListPage> {
               ),
               if (hasCache) ...[
                 const SizedBox(height: 8),
-                M3EButton.icon(
+                AppButton.icon(
                   style: M3EButtonStyle.text,
                   onPressed: () => setState(() => _tab = 1),
                   icon: const Icon(
@@ -323,7 +304,7 @@ class _ServerListPageState extends State<ServerListPage> {
     required bool isDefault,
     String? siteName,
   }) {
-    return M3ECard(
+    return AppCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
       borderRadius: BorderRadius.circular(16),
       onPressed: () => unawaited(_enter(server)),
@@ -417,7 +398,7 @@ class _ServerListPageState extends State<ServerListPage> {
               ],
             ),
           ),
-          M3EIconButton(
+          AppIconButton(
             variant: M3EIconButtonVariant.standard,
             icon: const Icon(M3EIcons.more_vert_rounded, size: 20),
             onPressed: () async {

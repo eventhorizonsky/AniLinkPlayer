@@ -359,39 +359,46 @@ class HomeSkeleton extends StatelessWidget {
   }
 }
 
-/// 「我的」页骨架：用户卡片 + 四宫格统计 + 功能列表。
+/// 「我的」页骨架：账号卡 + 两张主功能卡 + 三宫格 + 偏好分组。
 class ProfileSkeleton extends StatelessWidget {
   const ProfileSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
     return SkeletonShimmer(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: SkeletonBox(height: 90, radius: 16),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-            child: GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 2.35,
-              children: [
-                for (var i = 0; i < 4; i++) const SkeletonBox(radius: 14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SkeletonBox(height: 228, radius: 28),
+            const SizedBox(height: 16),
+            Row(
+              children: const [
+                Expanded(
+                  flex: 112,
+                  child: SkeletonBox(height: 168, radius: 28),
+                ),
+                SizedBox(width: 12),
+                Expanded(
+                  flex: 100,
+                  child: SkeletonBox(height: 168, radius: 28),
+                ),
               ],
             ),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 20, 16, 0),
-            child: SkeletonBox(height: 230, radius: 14),
-          ),
-        ],
+            const SizedBox(height: 16),
+            const SkeletonBox(height: 96, radius: 28),
+            const SizedBox(height: 20),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: SkeletonBox(width: 92, height: 16, radius: 8),
+            ),
+            const SizedBox(height: 10),
+            const SkeletonBox(height: 142, radius: 24),
+            const SizedBox(height: 16),
+            const SkeletonBox(height: 78, radius: 24),
+          ],
+        ),
       ),
     );
   }

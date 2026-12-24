@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../design/app_controls.dart';
 import '../app_scope.dart';
 import '../design/app_snackbar.dart';
 import '../design/app_surface.dart';
@@ -158,7 +159,7 @@ class _MyDanmakuPageState extends State<MyDanmakuPage> {
       appBar: const SecondaryAppBar(title: '我的弹幕'),
       body: _loading
           ? const ListRowsSkeleton(count: 6)
-          : M3ERefreshIndicator(onRefresh: _reload, child: _buildList()),
+          : AppRefreshIndicator(onRefresh: _reload, child: _buildList()),
     );
   }
 
@@ -320,7 +321,7 @@ class _DanmakuCard extends StatelessWidget {
               // 「定位」按钮：与网页端的按钮同语义。videoId 直接播放并
               // seek；只有 animeId 时进详情页。
               if (_canJump)
-                M3EButton.icon(
+                AppButton.icon(
                   style: M3EButtonStyle.outlined,
                   size: M3EButtonSize.xs,
                   onPressed: onTap,

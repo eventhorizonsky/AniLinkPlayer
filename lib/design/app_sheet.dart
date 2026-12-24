@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 /// 打开一个应用统一的 M3E 底部面板。
 ///
 /// 面板的拖拽勾柄、半屏/全屏吸附、遮罩与圆角全部交给
-/// [M3EBottomSheet.show]，不再使用 Material 的 `showModalBottomSheet`。
+/// [M3EBottomSheet.show]。
 Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,

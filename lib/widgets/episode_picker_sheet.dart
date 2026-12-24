@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/app_controls.dart';
 import '../design/app_tappable.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -137,7 +138,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                       ],
                     ),
                   ),
-                  M3EButton.text(
+                  AppButton.text(
                     onPressed: () {
                       final all = widget.options
                           .map((option) => option.number)
@@ -158,7 +159,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                 ],
               ),
             ),
-            const M3EDivider(thickness: 1),
+            const AppDivider(thickness: 1),
             Flexible(
               child: ListView.builder(
                 padding: EdgeInsets.zero,
@@ -169,7 +170,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                 },
               ),
             ),
-            const M3EDivider(thickness: 1),
+            const AppDivider(thickness: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               child: Row(
@@ -186,7 +187,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  M3EButton.filled(
+                  AppButton.filled(
                     onPressed: _selected.isEmpty
                         ? null
                         : () => Navigator.of(context).pop(_selected),
@@ -220,7 +221,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
         padding: const EdgeInsets.fromLTRB(12, 4, 16, 4),
         child: Row(
           children: [
-            M3ECheckbox(
+            AppCheckbox(
               value: selected,
               onChanged: (_) => setState(() {
                 if (selected) {

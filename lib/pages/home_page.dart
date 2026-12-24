@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/app_controls.dart';
 import '../design/app_tappable.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -223,7 +224,7 @@ class _HomePageState extends State<HomePage> {
           children: [
             _buildAppBar(theme),
             Expanded(
-              child: M3ERefreshIndicator(
+              child: AppRefreshIndicator(
                 onRefresh: _load,
                 child: _loading && _hot == null
                     // 首屏骨架：结构沿用真实首页，数据回来原地填色。
@@ -349,7 +350,7 @@ class _HomePageState extends State<HomePage> {
       child: Row(
         children: [
           const Expanded(child: _SiteTitleButton()),
-          M3EIconButton(
+          AppIconButton(
             variant: M3EIconButtonVariant.standard,
             onPressed: () => unawaited(_openDiscover()),
             icon: const Icon(M3EIcons.search_rounded),
@@ -390,15 +391,48 @@ class _HomePageState extends State<HomePage> {
 
   /// 离线缓存入口：有缓存时在首页顶部给一条，方便断网时直接进。
   Widget _buildOfflineEntry(ThemeData theme, DownloadStore store) {
+    void open() => unawaited(
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const DownloadsPage())),
+    );
+    final content = Row(
+      children: [
+        Icon(
+          M3EIcons.download_for_offline_rounded,
+          size: 19,
+          color: theme.colorScheme.primary,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '下载中心',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              Text(
+                '${store.animes.length} 部已缓存 · 断网也能看',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Icon(
+          M3EIcons.chevron_right_rounded,
+          size: 18,
+          color: theme.colorScheme.primary,
+        ),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
       child: AppTappable(
         borderRadius: BorderRadius.circular(12),
-        onTap: () => unawaited(
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const DownloadsPage()),
-          ),
-        ),
+        onTap: open,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
           decoration: BoxDecoration(
@@ -408,42 +442,7 @@ class _HomePageState extends State<HomePage> {
               color: theme.colorScheme.primary.withValues(alpha: 0.24),
             ),
           ),
-          child: Row(
-            children: [
-              Icon(
-                M3EIcons.download_for_offline_rounded,
-                size: 19,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '下载中心',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      '${store.animes.length} 部已缓存 · 断网也能看',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                M3EIcons.chevron_right_rounded,
-                size: 18,
-                color: theme.colorScheme.primary,
-              ),
-            ],
-          ),
+          child: content,
         ),
       ),
     );
@@ -513,7 +512,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 16),
-          M3EButton.tonal(
+          AppButton.tonal(
             onPressed: () => unawaited(_openDiscover()),
             child: const Text('打开发现'),
           ),
@@ -646,7 +645,7 @@ class _SiteTitleButton extends StatelessWidget {
                         ),
                       ),
                     ),
-                    M3EButton.icon(
+                    AppButton.icon(
                       style: M3EButtonStyle.text,
                       size: M3EButtonSize.xs,
                       onPressed: () {
@@ -659,7 +658,7 @@ class _SiteTitleButton extends StatelessWidget {
                   ],
                 ),
               ),
-              M3EDivider(thickness: 1, color: theme.dividerColor),
+              AppDivider(thickness: 1, color: theme.dividerColor),
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
@@ -708,7 +707,7 @@ class _SiteTitleButton extends StatelessWidget {
             ? siteName
             : (server.name.isEmpty ? server.host : server.name);
 
-        return M3EListItem(
+        return AppListItem(
           leading: Icon(
             server.id == current?.id
                 ? M3EIcons.radio_button_checked_rounded
@@ -777,10 +776,10 @@ class _UnreadBellButton extends StatelessWidget {
     return ValueListenableBuilder<int>(
       valueListenable: AppScope.of(context).unread,
       builder: (context, unread, _) {
-        return M3EBadge(
+        return AppBadge(
           count: unread > 0 ? unread : null,
           maxCount: 99,
-          child: M3EIconButton(
+          child: AppIconButton(
             variant: M3EIconButtonVariant.standard,
             onPressed: onTap,
             icon: Icon(

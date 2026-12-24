@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../design/app_controls.dart';
 import '../design/app_sheet.dart';
 
 /// 侧边浮层：横屏从右侧滑出，竖屏从底部弹起。
@@ -120,7 +121,7 @@ class SideSheetShell extends StatelessWidget {
                   ),
                   ?trailing,
                   if (onClose != null)
-                    M3EIconButton(
+                    AppIconButton(
                       variant: M3EIconButtonVariant.standard,
                       onPressed: onClose,
                       icon: const Icon(M3EIcons.close_rounded, size: 20),
@@ -129,7 +130,7 @@ class SideSheetShell extends StatelessWidget {
                 ],
               ),
             ),
-            M3EDivider(color: theme.dividerColor),
+            AppDivider(color: theme.dividerColor),
             Expanded(child: child),
           ],
         ),

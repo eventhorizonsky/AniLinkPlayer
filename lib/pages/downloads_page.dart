@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/app_controls.dart';
 import '../design/app_tappable.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -111,7 +112,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
     final size = windowSizeOf(context);
 
     final actions = <Widget>[
-      M3EIconButton(
+      AppIconButton(
         variant: M3EIconButtonVariant.standard,
         onPressed: () => _showSettings(),
         icon: const Icon(M3EIcons.tune_rounded, size: 20),
@@ -122,7 +123,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
 
     return Scaffold(
       appBar: widget.embedded
-          ? M3EAppBar.top(
+          ? AppTopBar(
               titleText: '下载中心',
               automaticallyImplyLeading: false,
               actions: actions,
@@ -142,7 +143,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
             if (entries.isEmpty) {
               return _buildEmpty(context);
             }
-            return M3ERefreshIndicator(
+            return AppRefreshIndicator(
               onRefresh: () async {
                 await scope.downloads.reload();
                 await _reloadOtherStores();
@@ -295,7 +296,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                           ],
                         ),
                       ),
-                      M3EButton.icon(
+                      AppButton.icon(
                         style: M3EButtonStyle.tonal,
                         size: M3EButtonSize.xs,
                         onPressed: () {
@@ -315,7 +316,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  M3EDivider(color: theme.dividerColor),
+                  AppDivider(color: theme.dividerColor),
                   _CachedEpisodeList(
                     anime: latest,
                     isEpisodeDownloading: isActive
@@ -390,7 +391,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
               ),
             ),
             const SizedBox(height: 18),
-            M3EButton.icon(
+            AppButton.icon(
               style: M3EButtonStyle.tonal,
               onPressed: () => unawaited(_showSettings()),
               icon: const Icon(M3EIcons.folder_open_rounded, size: 18),
@@ -422,7 +423,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          M3EDivider(color: theme.dividerColor),
+          AppDivider(color: theme.dividerColor),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -736,7 +737,7 @@ class _StorageSheetState extends State<_StorageSheet> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    M3EDropdownMenu<DownloadQuality>(
+                    AppDropdownMenu<DownloadQuality>(
                       key: ValueKey(settings.download.quality),
                       singleSelect: true,
                       items: [
@@ -766,7 +767,7 @@ class _StorageSheetState extends State<_StorageSheet> {
                       },
                     ),
                     const SizedBox(height: 10),
-                    M3EDropdownMenu<DownloadCodec>(
+                    AppDropdownMenu<DownloadCodec>(
                       key: ValueKey(settings.download.codec),
                       singleSelect: true,
                       items: [
@@ -820,7 +821,7 @@ class _StorageSheetState extends State<_StorageSheet> {
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Center(
-                  child: M3EProgressIndicator.circular(
+                  child: AppProgressIndicator.circular(
                     strokeWidth: 2,
                     size: 20,
                   ),
@@ -1080,7 +1081,7 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
                     child: _buildSummary(theme, anime, job, downloading),
                   ),
                   if (downloading)
-                    M3EIconButton(
+                    AppIconButton(
                       variant: M3EIconButtonVariant.standard,
                       size: M3EIconButtonSize.xs,
                       inflateHitTarget: false,
@@ -1131,7 +1132,7 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
                     ),
                   ),
                   const Spacer(),
-                  M3EIconButton(
+                  AppIconButton(
                     variant: M3EIconButtonVariant.standard,
                     // 网格单元格高度是写死的，收紧到 32dp 点击区，
                     // 避免默认 48dp 的点击区把底行撑出卡片。
@@ -1179,7 +1180,7 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
               child: Column(
                 children: [
-                  M3EDivider(color: theme.dividerColor),
+                  AppDivider(color: theme.dividerColor),
                   _CachedEpisodeList(
                     anime: anime,
                     isEpisodeDownloading: widget.isEpisodeDownloading,
@@ -1308,7 +1309,7 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
-            child: M3EProgressIndicator.linear(
+            child: AppProgressIndicator.linear(
               // 有当前文件字节数时显示文件级进度，否则退回集数级进度。
               value: activeJob.currentTotalBytes > 0
                   ? (activeJob.currentBytes / activeJob.currentTotalBytes)
@@ -1356,7 +1357,7 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (anime.downloadedCount > 0)
-                M3EButton.icon(
+                AppButton.icon(
                   style: M3EButtonStyle.tonal,
                   size: M3EButtonSize.xs,
                   onPressed: widget.onOpen,
@@ -1364,7 +1365,7 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
                   label: const Text('离线播放'),
                 ),
               if (!anime.isComplete)
-                M3EButton.icon(
+                AppButton.icon(
                   style: M3EButtonStyle.tonal,
                   size: M3EButtonSize.xs,
                   onPressed: widget.onDownloadMissing,
@@ -1472,7 +1473,7 @@ class _CachedEpisodeList extends StatelessWidget {
               width: 16,
               height: 16,
               child: downloading
-                  ? const M3EProgressIndicator.circular(
+                  ? const AppProgressIndicator.circular(
                       strokeWidth: 1.7,
                       size: 16,
                     )
@@ -1521,7 +1522,7 @@ class _CachedEpisodeList extends StatelessWidget {
               ),
             ),
             if (ready)
-              M3EIconButton(
+              AppIconButton(
                 variant: M3EIconButtonVariant.standard,
                 onPressed: () => onPlay(episode),
                 icon: const Icon(
@@ -1531,13 +1532,13 @@ class _CachedEpisodeList extends StatelessWidget {
                 tooltip: '播放这一集',
               )
             else if (!downloading)
-              M3EIconButton(
+              AppIconButton(
                 variant: M3EIconButtonVariant.standard,
                 onPressed: () => onDownload(episode),
                 icon: const Icon(M3EIcons.download_rounded, size: 19),
                 tooltip: '重新缓存这一集',
               ),
-            M3EIconButton(
+            AppIconButton(
               variant: M3EIconButtonVariant.standard,
               icon: Icon(
                 M3EIcons.more_vert_rounded,

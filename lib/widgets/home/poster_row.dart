@@ -357,20 +357,8 @@ class _HeroSlide extends StatelessWidget {
 
 /// 分区标题。
 ///
-/// ## 两套风格是两种结构，不是两种配色
-///
-/// 设计约定里这两条路径**没有共享任何布局代码**：
-///
-/// * **MD3** —— 28dp 的 `primaryContainer` 圆点装 16dp 图标，标题
-///   `titleLarge` SemiBold，右侧 32dp 的 `secondaryContainer` 圆按钮放箭头。
-///   强调色在这里是**装饰**：它告诉眼睛「这是一个区块」。
-/// * **液态玻璃** —— 没有图标、没有圆点、没有底色。标题 `headlineSmall`
-///   Bold，箭头裸放在右侧 22dp。注释写得很直白：
-///   *"clean style carries hierarchy by weight alone; the accent stays
-///   reserved for actions"*（层级只靠字重表达，强调色留给真正的操作）。
-///
-/// 这就是「通盘统一」的实质：不是把同一个组件换个圆角，而是**换一种
-/// 表达层级的方式**。MD3 用色块分区，玻璃用留白与字重分区。
+/// MD3 用 28dp 的 `primaryContainer` 圆点装 16dp 图标，标题
+/// `titleLarge` SemiBold，右侧 32dp 的 `secondaryContainer` 圆按钮放箭头。
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
@@ -383,7 +371,7 @@ class SectionHeader extends StatelessWidget {
 
   final String title;
 
-  /// MD3 下显示在圆点里的图标；玻璃风格忽略它。
+  /// 显示在圆点里的图标。
   final IconData? icon;
 
   final String? subtitle;
@@ -396,44 +384,6 @@ class SectionHeader extends StatelessWidget {
     final scheme = theme.colorScheme;
     final tokens = AppDesign.of(context);
     final pad = tokens.pageHorizontalPadding;
-
-    if (tokens.isGlass) {
-      // ---- 液态玻璃：纯文字，层级靠字重 ----
-      final text = Text(
-        title,
-        style: theme.textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-          color: scheme.onSurface,
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      );
-      final arrow = Icon(
-        M3EIcons.chevron_right_rounded,
-        size: 22,
-        color: scheme.onSurfaceVariant,
-      );
-
-      if (onMore == null) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(pad, 18, pad, 10),
-          child: Align(alignment: Alignment.centerLeft, child: text),
-        );
-      }
-      return AppTappable(
-        onTap: onMore,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(pad, 18, pad, 10),
-          child: Row(
-            children: [
-              Flexible(child: text),
-              arrow,
-            ],
-          ),
-        ),
-      );
-    }
 
     // ---- MD3：色块圆点 + 胶囊箭头按钮 ----
     return Padding(
@@ -505,8 +455,7 @@ class SectionHeader extends StatelessWidget {
 /// 横滑分页的页码点。
 ///
 /// 当前页拉长成 18×6 的胶囊，其余是 6×6 的圆点；宽度与颜色都用弹簧过渡。
-/// MD3 用 `primary` 作选中色，玻璃风格用 `onSurface`——后者的强调色
-/// 只留给操作，页码点属于「状态指示」不是「可点操作」。
+/// 选中色使用 `primary`。
 ///
 /// 最多显示 7 个点并随当前页居中滚动：超过 7 页时把所有点铺出来会变成
 /// 一排细碎的像素噪点。
@@ -526,9 +475,8 @@ class HomePagerDots extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final tokens = AppDesign.of(context);
 
-    final active = tokens.isGlass ? scheme.onSurface : scheme.primary;
+    final active = scheme.primary;
     final inactive = scheme.onSurface.withValues(alpha: 0.18);
 
     final dotCount = pageCount < _maxDots ? pageCount : _maxDots;

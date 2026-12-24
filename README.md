@@ -23,7 +23,7 @@ AniLinkService 的 Flutter 客户端。面向自建 AniLinkService / NAS 媒体�
 - **离线缓存**：按服务器隔离的下载中心，视频 + 弹幕 + 字幕缓存，支持断点续传、取消、校验与单集/整部刷新。
 - **多服务器**：服务器增删改、默认站、活动站切换；认证状态、token、播放进度、缓存均按服务器隔离。
 - **账号**：登录、自动续签（可选保存密码到 Keystore）、追番、历史、消息、我的弹幕。
-- **界面**：MD3 与液态玻璃两套风格，适配手机/平板/横屏，支持浅色、深色与系统主题；正式应用图标覆盖 Android/Windows/iOS/macOS。
+- **界面**：Material 3 Expressive 风格，适配手机/平板/横屏，支持浅色、深色与系统主题；正式应用图标覆盖 Android/Windows/iOS/macOS。
 - **更新**：设置 → 关于可检查 GitHub 最新 Release、查看更新说明并下载当前平台架构安装包；检查与下载支持公共加速链路探测、自动回退和 SHA-256 校验。
 - **本地缓存**：下载中心可更换缓存目录、恢复默认位置；服务器被删除后其已有缓存仍会显示并支持离线播放/删除。
 
@@ -106,4 +106,4 @@ python tool/generate_icons.py
 
 ## 致谢
 
-界面与交互设计思路参考了开源项目 `open-ani/animeko`、`NeriPlayer` 的公开设计理念与交互约定；未复制其源代码或资源。另感谢 `media_kit`、`canvas_danmaku`、`liquid_glass_renderer` 等依赖的维护者。
+界面与交互设计思路参考了开源项目 `open-ani/animeko`、`NeriPlayer` 的公开设计理念与交互约定；未复制其源代码或资源。另感谢 `media_kit`、`canvas_danmaku` 等依赖的维护者。

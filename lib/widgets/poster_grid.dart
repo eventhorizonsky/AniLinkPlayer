@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/app_controls.dart';
 import '../design/app_tappable.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -10,19 +11,7 @@ import 'remote_image.dart';
 
 /// 海报网格卡片。
 ///
-/// ## 网格密度**随风格变化**，不只是圆角
-///
-/// 这是设计约定里最容易被忽略、但影响最大的一条：
-///
-/// | | MD3 | 液态玻璃 |
-/// |---|---|---|
-/// | 单元最小宽 | 120dp | 150dp |
-/// | 间距 | 10dp | 14dp |
-/// | 手机列数 | 自适应（约 3 列） | **固定 2 列** |
-///
-/// 原注释写得很直白：*"two large tiles per row on phones reads calmer
-/// than three thumbnails"*——玻璃风格用两张大卡换更慢的阅读节奏。
-/// 所以切风格时，屏幕上的信息密度会真的变，而不是「同样的排布换个圆角」。
+/// 手机使用自适应列数（约 3 列）；平板增加页边距、间距与单元宽度。
 class PosterGrid extends StatelessWidget {
   const PosterGrid({
     super.key,
@@ -35,7 +24,7 @@ class PosterGrid extends StatelessWidget {
   final int itemCount;
   final Widget Function(BuildContext context, int index) itemBuilder;
 
-  /// 为 null 时按当前风格与窗口宽度给。
+  /// 为 null 时按窗口宽度给。
   final EdgeInsets? padding;
 
   /// 覆盖单元最小宽度。
@@ -56,20 +45,19 @@ class PosterGrid extends StatelessWidget {
   }
 }
 
-/// 按「风格 + 窗口宽度」取网格规格。
+/// 按窗口宽度取 MD3 网格规格。
 GridSpec gridSpecOf(BuildContext context) {
   final tokens = AppDesign.of(context);
   final tablet = isTabletLayout(MediaQuery.sizeOf(context).width);
-  final clean = tokens.isGlass;
 
   if (!tablet) return tokens.grid;
 
-  // 平板：页边距 28，间距玻璃 18 / MD3 14，单元玻璃 156 / MD3 144。
+  // 平板：页边距 28，间距 14，单元最小宽 144。
   return GridSpec(
     pageHorizontalPadding: 28,
     contentPadding: 14,
-    spacing: clean ? 18 : 14,
-    minCellSize: clean ? 156 : 144,
+    spacing: 14,
+    minCellSize: 144,
     // 平板不强制列数。
     twoColumnPhone: false,
   );
@@ -85,8 +73,7 @@ SliverGridDelegate posterSliverDelegate(
   final cell = minCellSize ?? spec.minCellSize;
   final spacing = crossAxisSpacing ?? spec.spacing;
 
-  // 手机 + 玻璃风格：强制两列。
-  // 其它情况用自适应：`MaxCrossAxisExtent` 按**真实约束**反推列数，
+  // 自适应：`MaxCrossAxisExtent` 按**真实约束**反推列数，
   // 不需要事先知道可用宽度（`gridDelegate` 拿不到）。
   if (spec.twoColumnPhone) {
     return SliverGridDelegateWithFixedCrossAxisCount(
@@ -295,7 +282,7 @@ class EmptyBlock extends StatelessWidget {
           ],
           if (onRetry != null) ...[
             const SizedBox(height: 16),
-            M3EButton.tonal(onPressed: onRetry, child: const Text('重试')),
+            AppButton.tonal(onPressed: onRetry, child: const Text('重试')),
           ],
         ],
       ),
@@ -328,7 +315,7 @@ class LoadMoreFooter extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const M3EProgressIndicator.circular(size: 14, strokeWidth: 2),
+            const AppProgressIndicator.circular(size: 14, strokeWidth: 2),
             const SizedBox(width: 9),
             Text(
               '加载中…',
@@ -360,7 +347,7 @@ class LoadMoreFooter extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: Center(
-        child: M3EButton.outlined(
+        child: AppButton.outlined(
           onPressed: onLoadMore,
           child: const Text('加载更多'),
         ),

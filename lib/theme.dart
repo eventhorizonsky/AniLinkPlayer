@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'design/clean_palette.dart';
 import 'design/design_tokens.dart';
 
 /// 主题色预设。
@@ -9,10 +8,9 @@ import 'design/design_tokens.dart';
 /// 取值与网页端 `utils/themeColors.js` 一一对应（同一个 key、同一组色值），
 /// 这样两端切到「青碧」时是同一个颜色。
 ///
-/// **浅色与深色各一套**：网页端就是这么做的——浅色模式下的强调色要压暗
+/// **浅色与深色各一套**：浅色模式下的强调色要压暗
 /// （`#c45d2b`），否则 `#e0804e` 在白底上对比度不足，按钮文字看不清；
-/// 深色模式下要提亮，否则在深背景上发闷。只存一套色值再靠亮度滤镜
-/// 硬调是调不准的（会偏色），所以这里老老实实存两张表。
+/// 深色模式下要提亮，否则在深背景上发闷。
 enum AccentPreset {
   ember('ember', '赤陶', light: Color(0xFFC45D2B), dark: Color(0xFFE0804E)),
   ocean('ocean', '青碧', light: Color(0xFF1E7B6B), dark: Color(0xFF4EC9B5)),
@@ -69,49 +67,26 @@ enum AppThemeMode {
   }
 }
 
-/// 构建整套主题。
+/// 构建整套 Material Design 3 主题。
 ///
-/// ## 两套风格走两条完全不同的配色路径
-///
-/// * **MD3** —— `ColorScheme.fromSeed` 生成 M3 色调板，但 surface 一族
-///   被显式覆盖成中性灰。纯 seed 输出会带明显色相（偏粉/偏绿），
-///   海报颜色会被背景污染。
-/// * **液态玻璃** —— 一套固定的中性灰色板（`#F4F4F7` / `#0E0E10`），
-///   只把强调色以 1%~2% 混进去。见 [CleanPalette]。
-///
-/// 排版同理：MD3 用 M3 默认 Typography，玻璃用一套「大字号 Bold + 负字距」
-/// 的独立字阶。见 [CleanTypography]。
-///
-/// ## 组件圆角也必须跟着 token 走
-///
-/// `Card` / `Dialog` / `BottomSheet` / `Chip` / `InputDecoration` 这些框架
-/// 组件的圆角写在主题里。如果只把自建组件换成 token 而漏掉这里，
-/// 切到玻璃风格后会出现「自己画的卡片是 20dp，`showModalBottomSheet`
-/// 弹出来还是 28dp 正圆弧」的割裂。
+/// 配色走 `ColorScheme.fromSeed` 生成 M3 色调板，surface 一族显式覆盖成
+/// 中性灰，避免纯 seed 输出带明显色相、污染海报颜色。
 ThemeData buildTheme({
   required Brightness brightness,
   required AccentPreset accent,
-  UiStyle uiStyle = UiStyle.material,
   Color? dynamicSeed,
   bool highContrastDark = false,
 }) {
   final isDark = brightness == Brightness.dark;
-  final tokens = tokensFor(uiStyle);
   final accentColor = dynamicSeed ?? accent.colorFor(brightness);
 
-  final scheme = uiStyle.isGlass
-      ? CleanPalette.build(
-          brightness: brightness,
-          accent: accentColor,
-          highContrastDark: highContrastDark,
-        )
-      : _materialScheme(
-          brightness: brightness,
-          accentColor: accentColor,
-          highContrastDark: highContrastDark,
-        );
+  final scheme = _materialScheme(
+    brightness: brightness,
+    accentColor: accentColor,
+    highContrastDark: highContrastDark,
+  );
 
-  // 玻璃风格的控件与标签是全圆角（999），MD3 是 16/12。
+  const tokens = materialTokens;
   final controlRadius = tokens.controlRadius;
   final chipRadius = tokens.chipRadius;
 
@@ -120,25 +95,11 @@ ThemeData buildTheme({
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
-    splashFactory: uiStyle.isGlass
-        // Clean 的按压是「整块收缩 + 7% 墨色高亮」，没有水波纹。
-        // 这里先关掉水波，具体的收缩由 `AppSurface` 用 `PressFeedback`
-        // 在绘制阶段实现。
-        ? NoSplash.splashFactory
-        : InkSparkle.splashFactory,
+    splashFactory: InkSparkle.splashFactory,
     visualDensity: VisualDensity.standard,
-    // hover 遮罩的全局收敛点。M3 默认 `hoverColor` 是 onSurface@4% 左右，
-    // 但 chip/导航类组件在某些主题组合下会取到 12% 的灰——玻璃风格的
-    // 浅灰画布上这就是「永远被按住」的灰块。统一压到 4% / 按压 6%。
     hoverColor: scheme.onSurface.withValues(alpha: 0.04),
     splashColor: scheme.onSurface.withValues(alpha: 0.06),
     highlightColor: scheme.onSurface.withValues(alpha: 0.06),
-    textTheme: uiStyle.isGlass
-        ? CleanTypography.build().apply(
-            bodyColor: scheme.onSurface,
-            displayColor: scheme.onSurface,
-          )
-        : null,
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
       foregroundColor: scheme.onSurface,
@@ -163,9 +124,7 @@ ThemeData buildTheme({
       surfaceTintColor: Colors.transparent,
     ),
     cardTheme: CardThemeData(
-      color: uiStyle.isGlass
-          ? scheme.surfaceContainerLow
-          : scheme.surfaceContainer,
+      color: scheme.surfaceContainer,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
@@ -173,14 +132,10 @@ ThemeData buildTheme({
       ),
     ),
     listTileTheme: ListTileThemeData(
-      // 设置页的行高：单行 56 / 双行 72。玻璃风格行内边距更宽。
-      minVerticalPadding: uiStyle.isGlass ? 12 : 8,
-      contentPadding: EdgeInsets.symmetric(
-        horizontal: uiStyle.isGlass ? 16 : 16,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(uiStyle.isGlass ? 18 : 12),
-      ),
+      // 设置页的行高：单行 56 / 双行 72。
+      minVerticalPadding: 8,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       iconColor: scheme.onSurface,
       textColor: scheme.onSurface,
     ),
@@ -190,12 +145,9 @@ ThemeData buildTheme({
       overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
     ),
     dividerTheme: DividerThemeData(
-      color: uiStyle.isGlass
-          // 玻璃风格的分隔线极淡，且只出现在组内。
-          ? scheme.outlineVariant.withValues(alpha: 0.9)
-          : scheme.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.5),
-      thickness: uiStyle.isGlass ? 0.5 : 1,
-      space: uiStyle.isGlass ? 0.5 : 1,
+      color: scheme.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.5),
+      thickness: 1,
+      space: 1,
     ),
     // 使用平台默认转场：Android 预测性返回、iOS/macOS 边缘返回手势、
     // 桌面淡入/缩放。不要在所有平台强制同一套滑动转场。
@@ -206,19 +158,12 @@ ThemeData buildTheme({
           : const Color(0xFF2C3038),
       contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(uiStyle.isGlass ? 16 : 12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      // M3：底栏容器是 `surfaceContainer`。玻璃风格下由 `LiquidGlass` 自绘。
-      backgroundColor: uiStyle.isGlass
-          ? Colors.transparent
-          : scheme.surfaceContainer,
-      // 指示器 64×32dp 胶囊；玻璃风格下不画指示器（靠浮动 pill 表达）。
-      indicatorColor: uiStyle.isGlass
-          ? Colors.transparent
-          : scheme.secondaryContainer.withValues(alpha: 0.72),
+      backgroundColor: scheme.surfaceContainer,
+      // 指示器 64×32dp 胶囊。
+      indicatorColor: scheme.secondaryContainer.withValues(alpha: 0.72),
       indicatorShape: const StadiumBorder(),
       elevation: 0,
       height: 80,
@@ -232,23 +177,21 @@ ThemeData buildTheme({
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(
-          fontSize: uiStyle.isGlass ? 10.5 : 12,
+          fontSize: 12,
           fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
           color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
         );
       }),
     ),
     navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: uiStyle.isGlass ? Colors.transparent : scheme.surface,
-      // Rail 指示器是 56×32dp 胶囊。玻璃风格用 12% 强调色，MD3 用 primaryContainer。
-      indicatorColor: uiStyle.isGlass
-          ? scheme.primary.withValues(alpha: 0.12)
-          : scheme.primaryContainer,
+      backgroundColor: scheme.surface,
+      // Rail 指示器是 56×32dp 胶囊。
+      indicatorColor: scheme.primaryContainer,
       indicatorShape: const StadiumBorder(),
       elevation: 0,
       selectedIconTheme: IconThemeData(
         size: 24,
-        color: uiStyle.isGlass ? scheme.primary : scheme.onPrimaryContainer,
+        color: scheme.onPrimaryContainer,
       ),
       unselectedIconTheme: IconThemeData(
         size: 24,
@@ -257,7 +200,7 @@ ThemeData buildTheme({
       selectedLabelTextStyle: TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w600,
-        color: uiStyle.isGlass ? scheme.primary : scheme.onPrimaryContainer,
+        color: scheme.onPrimaryContainer,
       ),
       unselectedLabelTextStyle: TextStyle(
         fontSize: 11,
@@ -271,37 +214,22 @@ ThemeData buildTheme({
         borderRadius: BorderRadius.circular(tokens.dialogRadius),
       ),
       elevation: 0,
-      titleTextStyle:
-          (uiStyle.isGlass ? CleanTypography.build().titleLarge : null)
-              ?.copyWith(color: scheme.onSurface),
-      contentTextStyle:
-          (uiStyle.isGlass ? CleanTypography.build().bodyMedium : null)
-              ?.copyWith(color: scheme.onSurfaceVariant),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: uiStyle.isGlass
-          ? Colors.transparent
-          : scheme.surfaceContainer,
-      modalBackgroundColor: uiStyle.isGlass
-          ? Colors.transparent
-          : scheme.surfaceContainer,
-      // 玻璃面板的顶部圆角是 30dp，MD3 是 28dp。
+      backgroundColor: scheme.surfaceContainer,
+      modalBackgroundColor: scheme.surfaceContainer,
+      // MD3 面板的顶部圆角是 28dp。
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(tokens.sheetRadius),
         ),
       ),
-      dragHandleColor: uiStyle.isGlass
-          ? scheme.onSurface.withValues(alpha: 0.18)
-          : scheme.onSurfaceVariant.withValues(alpha: 0.4),
-      dragHandleSize: uiStyle.isGlass ? const Size(36, 5) : const Size(32, 4),
+      dragHandleColor: scheme.onSurfaceVariant.withValues(alpha: 0.4),
+      dragHandleSize: const Size(32, 4),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      // 玻璃风格：搜索框是「全圆角 + 6% 墨色填充」，聚焦时描边变强调色。
-      fillColor: uiStyle.isGlass
-          ? scheme.onSurface.withValues(alpha: 0.06)
-          : scheme.surfaceContainerHigh,
+      fillColor: scheme.surfaceContainerHigh,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(controlRadius),
         borderSide: BorderSide.none,
@@ -312,47 +240,26 @@ ThemeData buildTheme({
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(controlRadius),
-        borderSide: BorderSide(
-          color: uiStyle.isGlass
-              ? scheme.primary.withValues(alpha: 0.5)
-              : scheme.primary,
-          width: 1,
-        ),
+        borderSide: BorderSide(color: scheme.primary, width: 1),
       ),
     ),
     chipTheme: ChipThemeData(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(chipRadius),
       ),
-      side: uiStyle.isGlass ? BorderSide.none : null,
-      backgroundColor: uiStyle.isGlass
-          ? scheme.onSurface.withValues(alpha: 0.06)
-          : null,
-      selectedColor: uiStyle.isGlass ? scheme.primary : null,
       labelStyle: TextStyle(
         fontSize: 14,
         fontWeight: FontWeight.w500,
         color: scheme.onSurface,
       ),
       showCheckmark: false,
-      // hover/按压遮罩显式给出。默认值取 `hoverColor`（12% 不透明度的
-      // 灰色），在玻璃风格的浅灰底上会呈现「永远被按住」的灰块——
-      // 这是所有 chip 类组件鼠标交互露馅的来源。
       surfaceTintColor: Colors.transparent,
       elevation: 0,
     ),
     switchTheme: SwitchThemeData(
-      // 玻璃风格：选中 thumb=onPrimary / track=primary；未选中 thumb=white /
-      // track=onSurface@16%，且两状态滑块都是满尺寸。
       thumbColor: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         final disabled = states.contains(WidgetState.disabled);
-        if (uiStyle.isGlass) {
-          if (disabled) {
-            return Colors.white.withValues(alpha: selected ? 0.8 : 0.7);
-          }
-          return selected ? scheme.onPrimary : Colors.white;
-        }
         if (disabled) {
           return selected
               ? scheme.surface
@@ -363,16 +270,6 @@ ThemeData buildTheme({
       trackColor: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         final disabled = states.contains(WidgetState.disabled);
-        if (uiStyle.isGlass) {
-          if (disabled) {
-            return selected
-                ? scheme.primary.withValues(alpha: 0.38)
-                : scheme.onSurface.withValues(alpha: 0.08);
-          }
-          return selected
-              ? scheme.primary
-              : scheme.onSurface.withValues(alpha: 0.16);
-        }
         if (disabled) {
           return selected
               ? scheme.onSurface.withValues(alpha: 0.12)
@@ -381,7 +278,6 @@ ThemeData buildTheme({
         return selected ? scheme.primary : scheme.surfaceContainerHighest;
       }),
       trackOutlineColor: WidgetStateProperty.resolveWith((states) {
-        if (uiStyle.isGlass) return Colors.transparent;
         return states.contains(WidgetState.selected)
             ? Colors.transparent
             : scheme.outline;

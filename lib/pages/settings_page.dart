@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../design/app_controls.dart';
 import '../app_scope.dart';
 import '../data/player_settings.dart';
 import '../data/settings_store.dart';
@@ -238,7 +239,7 @@ class _DanmakuPane extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-          child: M3EButton.icon(
+          child: AppButton.icon(
             style: M3EButtonStyle.outlined,
             onPressed: () => showDanmakuSettingsDialogFromSettings(context),
             icon: const Icon(M3EIcons.tune_rounded, size: 18),

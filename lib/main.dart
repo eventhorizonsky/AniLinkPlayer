@@ -19,6 +19,7 @@ import 'data/server_store.dart';
 import 'data/settings_store.dart';
 import 'data/site_info_store.dart';
 import 'data/unread_store.dart';
+import 'data/update_controller.dart';
 import 'design/design_tokens.dart';
 import 'design/md3_navigation.dart';
 import 'pages/main_shell.dart';
@@ -91,6 +92,7 @@ class _AniLinkPlayerDemoState extends State<AniLinkPlayerDemo> {
   late AniLinkApi _api;
   DownloadManager? _downloads;
   final DownloadNotifier _downloadNotifier = DownloadNotifier();
+  late final UpdateController _updates;
 
   /// 播放进度上报器。整个 App 一份：离线积压队列要跨页面、跨服务器切换
   /// 保留下来，每次重建实例都重新读一遍偏好文件没有必要。
@@ -102,15 +104,13 @@ class _AniLinkPlayerDemoState extends State<AniLinkPlayerDemo> {
   UnreadStore? _unread;
   String? _builtForServerId;
 
-  /// 上一次 build 时的界面风格。风格**切换**（MD3 ↔ 玻璃）时主题动画
-  /// 归零，见 [build] 里的说明。
-  UiStyle? _lastUiStyle;
-
   @override
   void initState() {
     super.initState();
     _buildClients();
     _reporter = _reporterOrNull!;
+    _updates = UpdateController();
+    unawaited(_updates.initialize());
     // 服务器列表变化（切活动站/换地址）时重建客户端。
     widget.servers.addListener(_onServersChanged);
   }
@@ -189,6 +189,7 @@ class _AniLinkPlayerDemoState extends State<AniLinkPlayerDemo> {
     _unread?.dispose();
     _downloadNotifier.dispose();
     _downloads?.dispose();
+    _updates.dispose();
     _api.dispose();
     super.dispose();
   }
@@ -207,13 +208,12 @@ class _AniLinkPlayerDemoState extends State<AniLinkPlayerDemo> {
       siteInfo: _siteInfo!,
       unread: _unread!,
       progressReporter: _reporter,
+      updates: _updates,
       // 主题变化时整棵树按新配色重建。这里同时监听 settings（主题色/模式）
       // 与系统壁纸取色（动态色彩），任一变化都重算 ThemeData。
       child: ValueListenableBuilder(
         valueListenable: widget.settings,
         builder: (context, settings, child) {
-          final styleChanged = _lastUiStyle != settings.uiStyle;
-          _lastUiStyle = settings.uiStyle;
           // 动态色彩：只在设备支持（Android 12+）且用户开了开关时启用。
           // 取不到系统色时回落成用户选的主题色，不会变成灰的。
           final dynamicLight =
@@ -232,23 +232,15 @@ class _AniLinkPlayerDemoState extends State<AniLinkPlayerDemo> {
             theme: buildTheme(
               brightness: Brightness.light,
               accent: settings.accent,
-              uiStyle: settings.uiStyle,
               dynamicSeed: dynamicLight,
             ),
             darkTheme: buildTheme(
               brightness: Brightness.dark,
               accent: settings.accent,
-              uiStyle: settings.uiStyle,
               dynamicSeed: dynamicDark,
               highContrastDark: settings.highContrastDark,
             ),
-            // 换主题色（同一套风格内）时快速交叉淡入；
-            // 切风格（MD3 ↔ 液态玻璃）时归零——两套色板差异太大，
-            // 320ms 的交叉淡化会让全屏组件经历一个「发灰的中间态」，
-            // 这就是切换闪烁的来源。瞬切 + 布局同步重建反而干净。
-            themeAnimationDuration: styleChanged
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
+            themeAnimationDuration: const Duration(milliseconds: 200),
             themeAnimationCurve: AppMotion.emphasized,
             // 续签遮罩挂在 MaterialApp 之上，保证任何页面都能盖住。
             builder: (context, child) {
@@ -284,10 +276,8 @@ class _AniLinkPlayerDemoState extends State<AniLinkPlayerDemo> {
                 // 设计 token 挂在 MaterialApp 的 builder 里而不是外面：
                 // builder 在 Theme 之内，`AppSurface` 同时能读到 Theme
                 // 与 token，两者不会出现「主题已换、圆角没换」的中间帧。
-                tokens: tokensFor(settings.uiStyle),
-                // MD3 的导航栏读取 M3ETheme；玻璃模式不注入。
+                tokens: materialTokens,
                 child: Md3NavigationScope(
-                  enabled: !settings.uiStyle.isGlass,
                   child: AnnotatedRegion<SystemUiOverlayStyle>(
                     value: overlayStyle,
                     child: AuthRefreshOverlay(

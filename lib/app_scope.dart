@@ -11,6 +11,7 @@ import 'data/server_store.dart';
 import 'data/settings_store.dart';
 import 'data/site_info_store.dart';
 import 'data/unread_store.dart';
+import 'data/update_controller.dart';
 
 /// 应用级依赖容器：由 `main` 构造一次，向下通过 [InheritedWidget] 暴露。
 ///
@@ -30,6 +31,7 @@ class AppScope extends InheritedWidget {
     required this.siteInfo,
     required this.unread,
     required this.progressReporter,
+    this.updates,
     required super.child,
   });
 
@@ -65,10 +67,17 @@ class AppScope extends InheritedWidget {
   /// 未读消息数（首页铃铛的红点）。
   final UnreadStore unread;
 
+  /// 全应用共享的更新检查/下载状态。测试或独立组件可不提供。
+  final UpdateController? updates;
+
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
     assert(scope != null, 'AppScope not found in widget tree');
     return scope!;
+  }
+
+  static AppScope? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<AppScope>();
   }
 
   @override
@@ -83,5 +92,6 @@ class AppScope extends InheritedWidget {
       api != oldWidget.api ||
       siteInfo != oldWidget.siteInfo ||
       unread != oldWidget.unread ||
-      progressReporter != oldWidget.progressReporter;
+      progressReporter != oldWidget.progressReporter ||
+      updates != oldWidget.updates;
 }

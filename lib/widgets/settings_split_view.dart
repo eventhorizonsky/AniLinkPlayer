@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/app_controls.dart';
 import '../design/app_tappable.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -84,7 +85,7 @@ class _SettingsSplitViewState extends State<SettingsSplitView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(width: widget.navWidth, child: _buildNav(context)),
-        M3EDivider(
+        AppDivider(
           axis: M3EDividerAxis.vertical,
           thickness: 1,
           color: Theme.of(context).dividerColor,
@@ -406,7 +407,7 @@ class SettingsPaneSwitch extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          M3ESwitch(value: value, onChanged: enabled ? onChanged : null),
+          AppSwitch(value: value, onChanged: enabled ? onChanged : null),
         ],
       ),
     );
@@ -440,7 +441,7 @@ class SettingsPaneChoice<T> extends StatelessWidget {
       children: [
         SettingsPaneLabel(title),
         for (final option in options)
-          M3EListItem(
+          AppListItem(
             leading: Icon(
               option == value
                   ? M3EIcons.radio_button_checked_rounded
