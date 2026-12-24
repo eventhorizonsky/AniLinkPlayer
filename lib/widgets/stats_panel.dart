@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../player/playback_stats.dart';
 
@@ -90,7 +94,7 @@ class StatsPanel extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    Icons.insights_rounded,
+                    M3EIcons.insights_rounded,
                     size: 14,
                     color: const Color(0xFFFFC08A),
                   ),
@@ -108,26 +112,26 @@ class StatsPanel extends StatelessWidget {
                       ),
                     ),
                   ),
-                  InkWell(
+                  AppTappable(
                     onTap: onRefresh,
                     borderRadius: BorderRadius.circular(12),
                     child: Padding(
                       padding: const EdgeInsets.all(3),
                       child: Icon(
-                        Icons.refresh_rounded,
+                        M3EIcons.refresh_rounded,
                         size: 14,
                         color: Colors.white.withValues(alpha: 0.75),
                       ),
                     ),
                   ),
                   const SizedBox(width: 4),
-                  InkWell(
+                  AppTappable(
                     onTap: onClose,
                     borderRadius: BorderRadius.circular(12),
                     child: Padding(
                       padding: const EdgeInsets.all(3),
                       child: Icon(
-                        Icons.close_rounded,
+                        M3EIcons.close_rounded,
                         size: 14,
                         color: Colors.white.withValues(alpha: 0.75),
                       ),

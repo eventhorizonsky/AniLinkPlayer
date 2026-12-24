@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -9,6 +9,7 @@ import 'data/anilink_api.dart';
 import 'data/auth_manager.dart';
 import 'data/credential_store.dart';
 import 'data/download_manager.dart';
+import 'data/download_notifier.dart';
 import 'data/download_store.dart';
 import 'data/system_channel.dart';
 import 'data/progress_reporter.dart';
@@ -19,6 +20,7 @@ import 'data/settings_store.dart';
 import 'data/site_info_store.dart';
 import 'data/unread_store.dart';
 import 'design/design_tokens.dart';
+import 'design/md3_navigation.dart';
 import 'pages/main_shell.dart';
 import 'pages/server_list_page.dart';
 import 'theme.dart';
@@ -88,6 +90,7 @@ class AniLinkPlayerDemo extends StatefulWidget {
 class _AniLinkPlayerDemoState extends State<AniLinkPlayerDemo> {
   late AniLinkApi _api;
   DownloadManager? _downloads;
+  final DownloadNotifier _downloadNotifier = DownloadNotifier();
 
   /// 播放进度上报器。整个 App 一份：离线积压队列要跨页面、跨服务器切换
   /// 保留下来，每次重建实例都重新读一遍偏好文件没有必要。
@@ -151,6 +154,7 @@ class _AniLinkPlayerDemoState extends State<AniLinkPlayerDemo> {
     } else {
       _downloads!.api = _api;
     }
+    _downloadNotifier.bind(_downloads!);
 
     if (_reporterOrNull == null) {
       _reporterOrNull = ProgressReporter(api: _api);
@@ -183,6 +187,7 @@ class _AniLinkPlayerDemoState extends State<AniLinkPlayerDemo> {
     widget.servers.removeListener(_onServersChanged);
     _siteInfo?.dispose();
     _unread?.dispose();
+    _downloadNotifier.dispose();
     _downloads?.dispose();
     _api.dispose();
     super.dispose();
@@ -280,11 +285,15 @@ class _AniLinkPlayerDemoState extends State<AniLinkPlayerDemo> {
                 // builder 在 Theme 之内，`AppSurface` 同时能读到 Theme
                 // 与 token，两者不会出现「主题已换、圆角没换」的中间帧。
                 tokens: tokensFor(settings.uiStyle),
-                child: AnnotatedRegion<SystemUiOverlayStyle>(
-                  value: overlayStyle,
-                  child: AuthRefreshOverlay(
-                    auth: widget.auth,
-                    child: child ?? const SizedBox.shrink(),
+                // MD3 的导航栏读取 M3ETheme；玻璃模式不注入。
+                child: Md3NavigationScope(
+                  enabled: !settings.uiStyle.isGlass,
+                  child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: overlayStyle,
+                    child: AuthRefreshOverlay(
+                      auth: widget.auth,
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               );

@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../app_scope.dart';
 import '../data/player_settings.dart';
@@ -95,7 +96,7 @@ class _SettingsPageState extends State<SettingsPage> {
         final entries = <SettingsSplitEntry>[
           SettingsSplitEntry(
             section: '外观',
-            icon: Icons.palette_rounded,
+            icon: M3EIcons.palette_rounded,
             title: '主题与色彩',
             subtitle:
                 '${settings.accent.label} · ${_modeLabel(settings.themeMode)}'
@@ -110,7 +111,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           SettingsSplitEntry(
             section: '通用',
-            icon: Icons.subtitles_rounded,
+            icon: M3EIcons.subtitles_rounded,
             title: '弹幕设置',
             subtitle: settings.danmaku.enabled
                 ? '已开启 · 字号 ${(settings.danmaku.fontSizeScale * 100).round()}%'
@@ -118,13 +119,13 @@ class _SettingsPageState extends State<SettingsPage> {
             builder: (_) => _DanmakuPane(store: store),
           ),
           SettingsSplitEntry(
-            icon: Icons.play_circle_outline_rounded,
+            icon: M3EIcons.play_circle_outline_rounded,
             title: '自动续播',
             subtitle: '打开视频时从上次的位置继续',
             builder: (_) => SettingsSwitchPane(
               children: [
                 SettingsPaneSwitch(
-                  icon: Icons.play_circle_outline_rounded,
+                  icon: M3EIcons.play_circle_outline_rounded,
                   title: '自动续播',
                   subtitle: '打开视频时从上次的位置继续',
                   value: settings.autoResume,
@@ -136,13 +137,13 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           SettingsSplitEntry(
-            icon: Icons.insights_rounded,
+            icon: M3EIcons.insights_rounded,
             title: '诊断面板',
             subtitle: '解码器、丢帧、缓冲等实时数据',
             builder: (_) => SettingsSwitchPane(
               children: [
                 SettingsPaneSwitch(
-                  icon: Icons.insights_rounded,
+                  icon: M3EIcons.insights_rounded,
                   title: '默认显示诊断面板',
                   subtitle: '显示解码器、丢帧、缓冲等实时数据',
                   value: settings.showStatsByDefault,
@@ -155,7 +156,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           SettingsSplitEntry(
             section: '画面',
-            icon: Icons.aspect_ratio_rounded,
+            icon: M3EIcons.aspect_ratio_rounded,
             title: '画面缩放',
             subtitle: settings.player.videoFit.label,
             builder: (_) => SettingsPaneChoice<VideoFit>(
@@ -174,7 +175,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           SettingsSplitEntry(
             section: '关于',
-            icon: Icons.info_outline_rounded,
+            icon: M3EIcons.info_outline_rounded,
             title: '关于',
             subtitle: 'AniLink Player',
             builder: (_) => const AboutSettingsPane(),
@@ -214,7 +215,7 @@ class _DanmakuPane extends StatelessWidget {
     return SettingsSwitchPane(
       children: [
         SettingsPaneSwitch(
-          icon: Icons.subtitles_rounded,
+          icon: M3EIcons.subtitles_rounded,
           title: '开启弹幕',
           subtitle: '关闭后播放页不再拉取与渲染弹幕',
           value: danmaku.enabled,
@@ -225,7 +226,7 @@ class _DanmakuPane extends StatelessWidget {
           ),
         ),
         SettingsPaneSwitch(
-          icon: Icons.speed_rounded,
+          icon: M3EIcons.speed_rounded,
           title: '显示滚动弹幕',
           subtitle: '关闭后只显示顶部/底部固定弹幕',
           value: danmaku.showScroll,
@@ -237,9 +238,10 @@ class _DanmakuPane extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-          child: OutlinedButton.icon(
+          child: M3EButton.icon(
+            style: M3EButtonStyle.outlined,
             onPressed: () => showDanmakuSettingsDialogFromSettings(context),
-            icon: const Icon(Icons.tune_rounded, size: 18),
+            icon: const Icon(M3EIcons.tune_rounded, size: 18),
             label: const Text('打开完整弹幕设置'),
           ),
         ),

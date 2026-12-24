@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 封面内底部的标题覆盖层：黑色渐变打底 + 白色标题。
 ///

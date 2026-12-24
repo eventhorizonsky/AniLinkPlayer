@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../models/anime_detail.dart';
 import '../../widgets/remote_image.dart';
@@ -155,7 +159,7 @@ class DetailTab extends StatelessWidget {
                   ),
                   if (openable)
                     Icon(
-                      Icons.chevron_right_rounded,
+                      M3EIcons.chevron_right_rounded,
                       size: 20,
                       color: theme.colorScheme.primary.withValues(alpha: 0.9),
                     ),
@@ -175,7 +179,7 @@ class DetailTab extends StatelessWidget {
                 Row(
                   children: [
                     Icon(
-                      Icons.open_in_new_rounded,
+                      M3EIcons.open_in_new_rounded,
                       size: 12,
                       color: theme.colorScheme.primary,
                     ),
@@ -203,7 +207,7 @@ class DetailTab extends StatelessWidget {
     if (!openable) return content;
     return Material(
       type: MaterialType.transparency,
-      child: InkWell(
+      child: AppTappable(
         onTap: onOpenDetailPage,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
@@ -231,7 +235,7 @@ class DetailTab extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(
-                Icons.star_rounded,
+                M3EIcons.star_rounded,
                 size: 15,
                 color: Color(0xFFFFB86B),
               ),
@@ -326,7 +330,7 @@ class DetailTab extends StatelessWidget {
   }
 
   Widget _similarCard(ThemeData theme, AnimeSimilar item) {
-    return InkWell(
+    return AppTappable(
       borderRadius: BorderRadius.circular(12),
       onTap: onOpenSimilar == null ? null : () => onOpenSimilar!(item),
       child: SizedBox(

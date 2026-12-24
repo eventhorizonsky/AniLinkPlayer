@@ -1,8 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../app_scope.dart';
+import '../design/app_snackbar.dart';
 import '../design/app_surface.dart';
 import '../models/anime_item.dart';
 import '../models/paged.dart';
@@ -147,8 +149,7 @@ class _MyDanmakuPageState extends State<MyDanmakuPage> {
       return;
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('这条弹幕没有关联的番剧或视频')));
+    showAppSnackBar(context, message: '这条弹幕没有关联的番剧或视频');
   }
 
   @override
@@ -157,7 +158,7 @@ class _MyDanmakuPageState extends State<MyDanmakuPage> {
       appBar: const SecondaryAppBar(title: '我的弹幕'),
       body: _loading
           ? const ListRowsSkeleton(count: 6)
-          : RefreshIndicator(onRefresh: _reload, child: _buildList()),
+          : M3ERefreshIndicator(onRefresh: _reload, child: _buildList()),
     );
   }
 
@@ -173,7 +174,7 @@ class _MyDanmakuPageState extends State<MyDanmakuPage> {
           SliverFillRemaining(
             hasScrollBody: false,
             child: EmptyBlock(
-              icon: Icons.cloud_off_rounded,
+              icon: M3EIcons.cloud_off_rounded,
               title: '加载弹幕失败',
               hint: error,
               isError: true,
@@ -184,7 +185,7 @@ class _MyDanmakuPageState extends State<MyDanmakuPage> {
           const SliverFillRemaining(
             hasScrollBody: false,
             child: EmptyBlock(
-              icon: Icons.comment_bank_rounded,
+              icon: M3EIcons.comment_bank_rounded,
               title: '还没有发过弹幕',
               hint: '在播放页发一条试试',
             ),
@@ -319,30 +320,12 @@ class _DanmakuCard extends StatelessWidget {
               // 「定位」按钮：与网页端的按钮同语义。videoId 直接播放并
               // seek；只有 animeId 时进详情页。
               if (_canJump)
-                SizedBox(
-                  height: 30,
-                  child: OutlinedButton.icon(
-                    onPressed: onTap,
-                    icon: Icon(
-                      Icons.play_arrow_rounded,
-                      size: 16,
-                      color: theme.colorScheme.primary,
-                    ),
-                    label: Text(
-                      '定位',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      minimumSize: Size.zero,
-                      side: BorderSide(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.4),
-                      ),
-                    ),
-                  ),
+                M3EButton.icon(
+                  style: M3EButtonStyle.outlined,
+                  size: M3EButtonSize.xs,
+                  onPressed: onTap,
+                  icon: const Icon(M3EIcons.play_arrow_rounded, size: 16),
+                  label: const Text('定位'),
                 ),
             ],
           ),

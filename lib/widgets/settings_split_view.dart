@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../pages/trending_board_page.dart' show SecondaryAppBar;
 import '../utils/breakpoints.dart';
@@ -80,8 +84,8 @@ class _SettingsSplitViewState extends State<SettingsSplitView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(width: widget.navWidth, child: _buildNav(context)),
-        VerticalDivider(
-          width: 1,
+        M3EDivider(
+          axis: M3EDividerAxis.vertical,
           thickness: 1,
           color: Theme.of(context).dividerColor,
         ),
@@ -200,7 +204,7 @@ class _SettingsSplitViewState extends State<SettingsSplitView> {
             ? colors.primary.withValues(alpha: 0.12)
             : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
-        child: InkWell(
+        child: AppTappable(
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: Padding(
@@ -248,7 +252,7 @@ class _SettingsSplitViewState extends State<SettingsSplitView> {
                 ),
                 if (selected)
                   Icon(
-                    Icons.chevron_right_rounded,
+                    M3EIcons.chevron_right_rounded,
                     size: 18,
                     color: colors.primary,
                   ),
@@ -307,7 +311,7 @@ class _SettingsSplitViewState extends State<SettingsSplitView> {
 /// 双栏设置页里「一屏开关」的最小实现。
 ///
 /// 某些分组只有一个布尔项（自动续播、诊断面板），单独写一个文件不值得；
-/// 这里给一个与 `SwitchListTile` 一致的样式，供各处复用。
+/// 这里给一个与主题设置页开关行一致的样式，供各处复用。
 class SettingsSwitchPane extends StatelessWidget {
   const SettingsSwitchPane({super.key, required this.children});
 
@@ -372,24 +376,38 @@ class SettingsPaneSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SwitchListTile(
-      value: value,
-      onChanged: enabled ? onChanged : null,
-      secondary: Icon(
-        icon,
-        size: 22,
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
-      title: Text(
-        title,
-        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(
-          fontSize: 12,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(icon, size: 22, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          M3ESwitch(value: value, onChanged: enabled ? onChanged : null),
+        ],
       ),
     );
   }
@@ -422,29 +440,19 @@ class SettingsPaneChoice<T> extends StatelessWidget {
       children: [
         SettingsPaneLabel(title),
         for (final option in options)
-          ListTile(
+          M3EListItem(
             leading: Icon(
               option == value
-                  ? Icons.radio_button_checked_rounded
-                  : Icons.radio_button_unchecked_rounded,
+                  ? M3EIcons.radio_button_checked_rounded
+                  : M3EIcons.radio_button_unchecked_rounded,
               size: 20,
               color: option == value
                   ? theme.colorScheme.primary
                   : theme.colorScheme.onSurfaceVariant,
             ),
-            title: Text(
-              labelOf(option),
-              style: const TextStyle(fontSize: 14.5),
-            ),
-            subtitle: subtitleOf == null
-                ? null
-                : Text(
-                    subtitleOf!(option),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+            headline: labelOf(option),
+            supportingText: subtitleOf?.call(option),
+            selected: option == value,
             onTap: () => onChanged(option),
           ),
       ],

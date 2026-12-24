@@ -2,13 +2,18 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../design/app_sheet.dart';
 
 import '../app_scope.dart';
 import '../design/app_dialog.dart';
 import '../design/app_menu.dart';
+import '../design/app_snackbar.dart';
 import '../design/app_surface.dart';
 import '../models/anime_item.dart';
 import '../data/download_manager.dart';
@@ -16,9 +21,9 @@ import '../data/download_preference.dart';
 import '../data/download_store.dart';
 import '../data/settings_store.dart';
 import '../utils/breakpoints.dart';
+import '../utils/image_source.dart';
 import '../utils/motion.dart';
 import '../widgets/remote_image.dart';
-import '../widgets/skeleton.dart';
 import 'anime_detail_page.dart';
 import 'player_page.dart';
 import 'trending_board_page.dart';
@@ -56,6 +61,9 @@ class _DownloadsPageState extends State<DownloadsPage> {
     if (_started) return;
     _started = true;
     unawaited(_reloadOtherStores());
+    // 旧缓存可能因为 ECH 方案直连 Bangumi 图片失败而没有本地封面，
+    // 打开下载中心时静默补抓一次。
+    unawaited(AppScope.of(context).downloadManager.repairMissingCovers());
   }
 
   Future<void> _reloadOtherStores() async {
@@ -103,9 +111,10 @@ class _DownloadsPageState extends State<DownloadsPage> {
     final size = windowSizeOf(context);
 
     final actions = <Widget>[
-      IconButton(
+      M3EIconButton(
+        variant: M3EIconButtonVariant.standard,
         onPressed: () => _showSettings(),
-        icon: const Icon(Icons.tune_rounded, size: 20),
+        icon: const Icon(M3EIcons.tune_rounded, size: 20),
         tooltip: '缓存设置',
       ),
       const SizedBox(width: 4),
@@ -113,8 +122,8 @@ class _DownloadsPageState extends State<DownloadsPage> {
 
     return Scaffold(
       appBar: widget.embedded
-          ? AppBar(
-              title: const Text('下载中心'),
+          ? M3EAppBar.top(
+              titleText: '下载中心',
               automaticallyImplyLeading: false,
               actions: actions,
             )
@@ -133,7 +142,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
             if (entries.isEmpty) {
               return _buildEmpty(context);
             }
-            return RefreshIndicator(
+            return M3ERefreshIndicator(
               onRefresh: () async {
                 await scope.downloads.reload();
                 await _reloadOtherStores();
@@ -222,6 +231,9 @@ class _DownloadsPageState extends State<DownloadsPage> {
       onDeleteEpisode: (episode) => unawaited(_deleteEpisode(entry, episode)),
       onRefreshEpisode: (episode) => unawaited(_refreshEpisode(entry, episode)),
       onPlayEpisode: (episode) => unawaited(_playEpisode(entry, episode)),
+      onDownloadEpisode: (episode) =>
+          unawaited(_downloadEpisode(entry, episode)),
+      onDownloadMissing: () => unawaited(_downloadMissing(entry)),
       // 网格单元格高度固定，就地展开会溢出，改成弹浮层。
       expandInline: !grid,
       onShowEpisodes: grid ? () => _showEpisodesSheet(entry) : null,
@@ -283,7 +295,9 @@ class _DownloadsPageState extends State<DownloadsPage> {
                           ],
                         ),
                       ),
-                      FilledButton.tonalIcon(
+                      M3EButton.icon(
+                        style: M3EButtonStyle.tonal,
+                        size: M3EButtonSize.xs,
                         onPressed: () {
                           Navigator.of(sheetContext).pop();
                           unawaited(
@@ -292,20 +306,16 @@ class _DownloadsPageState extends State<DownloadsPage> {
                             ),
                           );
                         },
-                        style: FilledButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          minimumSize: const Size(0, 32),
+                        icon: const Icon(
+                          M3EIcons.info_outline_rounded,
+                          size: 15,
                         ),
-                        icon: const Icon(Icons.info_outline_rounded, size: 15),
-                        label: const Text(
-                          '详情',
-                          style: TextStyle(fontSize: 11.5),
-                        ),
+                        label: const Text('详情'),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Divider(height: 1, color: theme.dividerColor),
+                  M3EDivider(color: theme.dividerColor),
                   _CachedEpisodeList(
                     anime: latest,
                     isEpisodeDownloading: isActive
@@ -332,6 +342,12 @@ class _DownloadsPageState extends State<DownloadsPage> {
                         episode,
                       ),
                     ),
+                    onDownload: (episode) => unawaited(
+                      _downloadEpisode(
+                        DownloadEntry(store: entryStore, anime: latest),
+                        episode,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -351,7 +367,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.download_for_offline_outlined,
+              M3EIcons.download_for_offline_outlined,
               size: 64,
               color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
             ),
@@ -374,9 +390,10 @@ class _DownloadsPageState extends State<DownloadsPage> {
               ),
             ),
             const SizedBox(height: 18),
-            FilledButton.tonalIcon(
+            M3EButton.icon(
+              style: M3EButtonStyle.tonal,
               onPressed: () => unawaited(_showSettings()),
-              icon: const Icon(Icons.folder_open_rounded, size: 18),
+              icon: const Icon(M3EIcons.folder_open_rounded, size: 18),
               label: const Text('查看缓存位置'),
             ),
           ],
@@ -405,12 +422,12 @@ class _DownloadsPageState extends State<DownloadsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Divider(color: theme.dividerColor),
+          M3EDivider(color: theme.dividerColor),
           const SizedBox(height: 8),
           Row(
             children: [
               Icon(
-                Icons.sd_storage_rounded,
+                M3EIcons.sd_storage_rounded,
                 size: 14,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -482,16 +499,12 @@ class _DownloadsPageState extends State<DownloadsPage> {
   bool _ensureActiveStore(DownloadEntry entry, String action) {
     final scope = AppScope.of(context);
     if (identical(entry.store, scope.downloads)) return true;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            '该缓存属于已删除或非当前服务器，无法从当前服务器$action；'
-            '可重新添加对应服务器后再同步，或直接离线播放/删除。',
-          ),
-        ),
-      );
+    showAppSnackBar(
+      context,
+      message:
+          '该缓存属于已删除或非当前服务器，无法从当前服务器$action；'
+          '可重新添加对应服务器后再同步，或直接离线播放/删除。',
+    );
     return false;
   }
 
@@ -511,11 +524,10 @@ class _DownloadsPageState extends State<DownloadsPage> {
       if (ok) '弹幕已更新' else '弹幕更新失败',
       if (subs > 0) '字幕 $subs 条' else '无字幕',
     ];
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('${episode.episodeTitle}：${parts.join(' · ')}')),
-      );
+    showAppSnackBar(
+      context,
+      message: '${episode.episodeTitle}：${parts.join(' · ')}',
+    );
     setState(() {});
   }
 
@@ -563,12 +575,69 @@ class _DownloadsPageState extends State<DownloadsPage> {
       );
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('已更新 $danmaku 集弹幕、$subtitles 条字幕')),
-      );
+    showAppSnackBar(context, message: '已更新 $danmaku 集弹幕、$subtitles 条字幕');
     setState(() {});
+  }
+
+  /// 重新缓存单集（未缓存 / 下载中断 / 文件缺失时点击那一集）。
+  Future<void> _downloadEpisode(
+    DownloadEntry entry,
+    CachedEpisode episode,
+  ) async {
+    if (!_ensureActiveStore(entry, '缓存这一集')) return;
+    final scope = AppScope.of(context);
+    final anime = scope.downloads.byId(entry.animeId) ?? entry.anime;
+    final item = episode.toEpisodeItem(
+      animeId: '${anime.animeId}',
+      animeTitle: anime.title,
+    );
+    unawaited(
+      scope.downloadManager.cacheAnime(
+        animeId: anime.animeId,
+        animeTitle: anime.title,
+        detail: anime.toAnimeDetail(),
+        episodes: [item],
+        withDanmaku: true,
+        withSubtitles: true,
+        // 重新下载：即使索引里还留着旧的 videoPath 也要覆盖。
+        overwrite: true,
+      ),
+    );
+    if (!mounted) return;
+    final label = episode.episodeTitle.isEmpty ? '这一集' : episode.episodeTitle;
+    showAppSnackBar(context, message: '已加入缓存队列：$label');
+  }
+
+  /// 缓存这部番剧里所有还没下完的集（「缓存剩余 N 集」/ 中断后「重新下载」）。
+  Future<void> _downloadMissing(DownloadEntry entry) async {
+    if (!_ensureActiveStore(entry, '缓存未完成的剧集')) return;
+    final scope = AppScope.of(context);
+    final anime = scope.downloads.byId(entry.animeId) ?? entry.anime;
+    final missing = [
+      for (final episode in anime.episodes)
+        if (!episode.hasVideo) episode,
+    ];
+    if (missing.isEmpty) return;
+    final items = [
+      for (final episode in missing)
+        episode.toEpisodeItem(
+          animeId: '${anime.animeId}',
+          animeTitle: anime.title,
+        ),
+    ];
+    unawaited(
+      scope.downloadManager.cacheAnime(
+        animeId: anime.animeId,
+        animeTitle: anime.title,
+        detail: anime.toAnimeDetail(),
+        episodes: items,
+        withDanmaku: true,
+        withSubtitles: true,
+        overwrite: true,
+      ),
+    );
+    if (!mounted) return;
+    showAppSnackBar(context, message: '已加入缓存队列（${missing.length} 集）');
   }
 
   Future<void> _showSettings() async {
@@ -652,7 +721,7 @@ class _StorageSheetState extends State<_StorageSheet> {
                     Row(
                       children: [
                         Icon(
-                          Icons.sort_rounded,
+                          M3EIcons.sort_rounded,
                           size: 15,
                           color: theme.colorScheme.primary,
                         ),
@@ -667,20 +736,24 @@ class _StorageSheetState extends State<_StorageSheet> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    DropdownMenu<DownloadQuality>(
+                    M3EDropdownMenu<DownloadQuality>(
                       key: ValueKey(settings.download.quality),
-                      initialSelection: settings.download.quality,
-                      expandedInsets: EdgeInsets.zero,
-                      leadingIcon: const Icon(Icons.high_quality_rounded),
-                      dropdownMenuEntries: [
+                      singleSelect: true,
+                      items: [
                         for (final value in DownloadQuality.values)
-                          DropdownMenuEntry<DownloadQuality>(
+                          M3EDropdownItem(
                             value: value,
                             label: value.label,
+                            selected: value == settings.download.quality,
                           ),
                       ],
-                      onSelected: (value) {
-                        if (value == null) return;
+                      fieldStyle: const M3EDropdownFieldStyle(
+                        hintText: '清晰度优先',
+                        prefixIcon: Icon(M3EIcons.high_quality_rounded),
+                      ),
+                      onSelectionChanged: (items) {
+                        if (items.isEmpty) return;
+                        final value = items.first.value;
                         unawaited(
                           widget.settings.update(
                             settings.copyWith(
@@ -693,20 +766,24 @@ class _StorageSheetState extends State<_StorageSheet> {
                       },
                     ),
                     const SizedBox(height: 10),
-                    DropdownMenu<DownloadCodec>(
+                    M3EDropdownMenu<DownloadCodec>(
                       key: ValueKey(settings.download.codec),
-                      initialSelection: settings.download.codec,
-                      expandedInsets: EdgeInsets.zero,
-                      leadingIcon: const Icon(Icons.memory_rounded),
-                      dropdownMenuEntries: [
+                      singleSelect: true,
+                      items: [
                         for (final value in DownloadCodec.values)
-                          DropdownMenuEntry<DownloadCodec>(
+                          M3EDropdownItem(
                             value: value,
                             label: value.label,
+                            selected: value == settings.download.codec,
                           ),
                       ],
-                      onSelected: (value) {
-                        if (value == null) return;
+                      fieldStyle: const M3EDropdownFieldStyle(
+                        hintText: '编码偏好',
+                        prefixIcon: Icon(M3EIcons.memory_rounded),
+                      ),
+                      onSelectionChanged: (items) {
+                        if (items.isEmpty) return;
+                        final value = items.first.value;
                         unawaited(
                           widget.settings.update(
                             settings.copyWith(
@@ -743,24 +820,23 @@ class _StorageSheetState extends State<_StorageSheet> {
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Center(
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                  child: M3EProgressIndicator.circular(
+                    strokeWidth: 2,
+                    size: 20,
                   ),
                 ),
               )
             else ...[
               _action(
                 theme,
-                icon: Icons.drive_folder_upload_rounded,
+                icon: M3EIcons.drive_folder_upload_rounded,
                 title: '更换下载文件夹',
                 subtitle: '选一个可写目录，已有缓存会自动搬过去',
                 onTap: () => unawaited(_pickDirectory()),
               ),
               _action(
                 theme,
-                icon: Icons.restart_alt_rounded,
+                icon: M3EIcons.restart_alt_rounded,
                 title: '恢复默认位置',
                 subtitle: '应用专属外部目录，免权限',
                 onTap: () => unawaited(_resetDefault()),
@@ -768,7 +844,7 @@ class _StorageSheetState extends State<_StorageSheet> {
               if (totalAnimes > 0)
                 _action(
                   theme,
-                  icon: Icons.delete_sweep_rounded,
+                  icon: M3EIcons.delete_sweep_rounded,
                   title: '清空全部缓存',
                   subtitle: '删除所有已缓存的番剧与文件（含其他服务器/已删除服务器缓存）',
                   danger: true,
@@ -790,7 +866,7 @@ class _StorageSheetState extends State<_StorageSheet> {
     bool danger = false,
   }) {
     final color = danger ? theme.colorScheme.error : theme.colorScheme.primary;
-    return InkWell(
+    return AppTappable(
       borderRadius: BorderRadius.circular(11),
       onTap: onTap,
       child: Padding(
@@ -815,7 +891,7 @@ class _StorageSheetState extends State<_StorageSheet> {
               ),
             ),
             Icon(
-              Icons.chevron_right_rounded,
+              M3EIcons.chevron_right_rounded,
               size: 19,
               color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
             ),
@@ -842,18 +918,13 @@ class _StorageSheetState extends State<_StorageSheet> {
       if (!mounted) return;
       if (path == null || path.trim().isEmpty) return;
       final normalized = path.trim();
-      final messenger = ScaffoldMessenger.of(context);
       await widget.store.changeRoot(normalized);
       if (!mounted) return;
+      showAppSnackBar(context, message: '下载文件夹已改为 $normalized');
       Navigator.of(context).maybePop();
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('下载文件夹已改为 $normalized')));
     } on Object catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('切换失败：$error')));
+      showAppSnackBar(context, message: '切换失败：$error');
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -861,19 +932,15 @@ class _StorageSheetState extends State<_StorageSheet> {
 
   Future<void> _resetDefault() async {
     setState(() => _working = true);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final base = await DownloadStore.defaultBaseRoot();
       await widget.store.changeRoot(base.path);
       if (!mounted) return;
+      showAppSnackBar(context, message: '已恢复默认缓存位置');
       Navigator.of(context).maybePop();
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('已恢复默认缓存位置')));
     } on Object catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('恢复失败：$error')));
+      showAppSnackBar(context, message: '恢复失败：$error');
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -912,8 +979,7 @@ class _StorageSheetState extends State<_StorageSheet> {
     if (failed == 0) {
       Navigator.of(context).pop();
     } else {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('有 $failed 部缓存未能删除，请重试')));
+      showAppSnackBar(context, message: '有 $failed 部缓存未能删除，请重试');
     }
   }
 }
@@ -935,6 +1001,8 @@ class _CachedAnimeCard extends StatefulWidget {
     required this.onDeleteEpisode,
     required this.onRefreshEpisode,
     required this.onPlayEpisode,
+    required this.onDownloadEpisode,
+    required this.onDownloadMissing,
     required this.isEpisodeDownloading,
     this.job,
     this.expandInline = true,
@@ -959,6 +1027,12 @@ class _CachedAnimeCard extends StatefulWidget {
 
   /// 离线播放某一集。
   final void Function(CachedEpisode episode) onPlayEpisode;
+
+  /// 重新缓存某一集（未缓存 / 下载中断时点击）。
+  final void Function(CachedEpisode episode) onDownloadEpisode;
+
+  /// 缓存所有未完成的集（卡片上的「缓存剩余 N 集 / 重新下载」）。
+  final VoidCallback onDownloadMissing;
 
   /// 这一集是否正在下载。
   final bool Function(String videoId) isEpisodeDownloading;
@@ -985,13 +1059,15 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
     final theme = Theme.of(context);
     final anime = widget.anime;
     final job = widget.job;
-    final downloading = job != null && !job.cancelled;
+    // 失败的任务保留在 job 里用于展示「下载中断 / 重新下载」，
+    // 但它不算正在下载（不显示进度条与取消按钮）。
+    final downloading = job != null && !job.cancelled && job.failed == null;
 
     return AppSurface(
       role: SurfaceRole.card,
       child: Column(
         children: [
-          InkWell(
+          AppTappable(
             onTap: widget.onOpen,
             child: Padding(
               padding: const EdgeInsets.all(10),
@@ -1004,13 +1080,17 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
                     child: _buildSummary(theme, anime, job, downloading),
                   ),
                   if (downloading)
-                    IconButton(
+                    M3EIconButton(
+                      variant: M3EIconButtonVariant.standard,
+                      size: M3EIconButtonSize.xs,
+                      inflateHitTarget: false,
                       onPressed: widget.onCancel,
-                      icon: const Icon(Icons.close_rounded, size: 17),
+                      icon: const Icon(M3EIcons.close_rounded, size: 17),
                       tooltip: '取消下载',
-                      visualDensity: VisualDensity.compact,
-                      style: IconButton.styleFrom(
-                        backgroundColor: theme.colorScheme.surfaceContainerHigh,
+                      decoration: M3EIconButtonDecoration(
+                        backgroundColor: WidgetStatePropertyAll(
+                          theme.colorScheme.surfaceContainerHigh,
+                        ),
                       ),
                     ),
                 ],
@@ -1018,7 +1098,7 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
             ),
           ),
           // 展开按钮：单集列表的入口。
-          InkWell(
+          AppTappable(
             onTap: () {
               if (widget.expandInline) {
                 setState(() => _expanded = !_expanded);
@@ -1036,8 +1116,8 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
                 children: [
                   Icon(
                     _expanded
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
+                        ? M3EIcons.expand_less_rounded
+                        : M3EIcons.expand_more_rounded,
                     size: 17,
                     color: theme.colorScheme.primary,
                   ),
@@ -1051,22 +1131,18 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
                     ),
                   ),
                   const Spacer(),
-                  IconButton(
+                  M3EIconButton(
+                    variant: M3EIconButtonVariant.standard,
+                    // 网格单元格高度是写死的，收紧到 32dp 点击区，
+                    // 避免默认 48dp 的点击区把底行撑出卡片。
+                    size: M3EIconButtonSize.xs,
+                    inflateHitTarget: false,
                     icon: Icon(
-                      Icons.more_horiz_rounded,
+                      M3EIcons.more_horiz_rounded,
                       size: 18,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                     tooltip: '更多',
-                    // 网格单元格高度是写死的，默认 48dp 的点击区会把
-                    // 底行撑出卡片，出现黄黑相间的 overflow 条。
-                    // 这里收紧到 18dp 图标 + 32dp 点击区。
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 32,
-                      height: 32,
-                    ),
                     onPressed: () async {
                       final picked = await showAppMenuAt<String>(
                         context: context,
@@ -1075,12 +1151,12 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
                           AppMenuItem(
                             value: 'refresh',
                             label: '更新全部弹幕与字幕',
-                            icon: Icons.cloud_sync_outlined,
+                            icon: M3EIcons.cloud_sync_outlined,
                           ),
                           AppMenuItem(
                             value: 'delete',
                             label: '删除整部缓存',
-                            icon: Icons.delete_outline_rounded,
+                            icon: M3EIcons.delete_outline_rounded,
                             destructive: true,
                           ),
                         ],
@@ -1103,13 +1179,14 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
               child: Column(
                 children: [
-                  Divider(height: 1, color: theme.dividerColor),
+                  M3EDivider(color: theme.dividerColor),
                   _CachedEpisodeList(
                     anime: anime,
                     isEpisodeDownloading: widget.isEpisodeDownloading,
                     onPlay: widget.onPlayEpisode,
                     onDelete: widget.onDeleteEpisode,
                     onRefresh: widget.onRefreshEpisode,
+                    onDownload: widget.onDownloadEpisode,
                   ),
                 ],
               ),
@@ -1119,23 +1196,45 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
     );
   }
 
-  /// 封面：读本地缓存文件（离线可用），读不到时用渐变占位。
+  /// 封面：优先读本地缓存文件（离线可用）；本地没有时退回远程地址
+  /// （Bangumi 图片会经服务端 `/api/images/bgm` 代理），都拿不到才用渐变占位。
   Widget _buildCover(CachedAnime anime) {
+    final local = anime.localCoverPath;
+    final hasLocal = local != null && File(local).existsSync();
+    final remote = _remoteCoverUrl(anime);
+    final Widget image;
+    if (hasLocal) {
+      image = Image.file(
+        File(local),
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _remoteCover(anime, remote),
+      );
+    } else {
+      image = _remoteCover(anime, remote);
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(9),
-      child: SizedBox(
-        width: 78,
-        height: 108,
-        child: anime.coverUrl == null
-            ? const SkeletonBox(radius: 9)
-            : Image.file(
-                File(anime.coverUrl!),
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) =>
-                    RemoteImage(url: null, seed: anime.title.hashCode),
-              ),
-      ),
+      child: SizedBox(width: 78, height: 108, child: image),
     );
+  }
+
+  Widget _remoteCover(CachedAnime anime, String? url) {
+    if (url == null || url.isEmpty) {
+      return RemoteImage(url: null, seed: anime.title.hashCode);
+    }
+    return RemoteImage(url: url, seed: anime.title.hashCode);
+  }
+
+  /// 本地封面缺失时可以从哪里取图：优先 `coverUrl` 本身（当它是网络地址
+  /// 或 `/api/...` 相对地址时），否则从缓存的 detail JSON 里取原始封面地址。
+  String? _remoteCoverUrl(CachedAnime anime) {
+    final cover = anime.coverUrl;
+    if (cover != null &&
+        cover.isNotEmpty &&
+        !isLocalImageSource(resolveImageUrl(cover))) {
+      return cover;
+    }
+    return anime.toAnimeDetail()?.imageUrl;
   }
 
   Widget _buildSummary(
@@ -1167,8 +1266,8 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
           children: [
             Icon(
               anime.isComplete
-                  ? Icons.check_circle_rounded
-                  : Icons.download_rounded,
+                  ? M3EIcons.check_circle_rounded
+                  : M3EIcons.download_rounded,
               size: 12,
               color: anime.isComplete
                   ? const Color(0xFF4EC9B5)
@@ -1209,14 +1308,15 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
+            child: M3EProgressIndicator.linear(
               // 有当前文件字节数时显示文件级进度，否则退回集数级进度。
               value: activeJob.currentTotalBytes > 0
                   ? (activeJob.currentBytes / activeJob.currentTotalBytes)
                         .clamp(0.0, 1.0)
                   : activeJob.progress,
-              minHeight: 4,
-              backgroundColor: theme.colorScheme.surfaceContainerHigh,
+              strokeWidth: 4,
+              color: theme.colorScheme.primary,
+              trackColor: theme.colorScheme.surfaceContainerHigh,
             ),
           ),
           const SizedBox(height: 4),
@@ -1232,15 +1332,55 @@ class _CachedAnimeCardState extends State<_CachedAnimeCard> {
           ),
         ] else ...[
           const SizedBox(height: 8),
-          FilledButton.tonalIcon(
-            onPressed: widget.onOpen,
-            style: FilledButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              minimumSize: const Size(0, 30),
-              padding: const EdgeInsets.symmetric(horizontal: 11),
+          if (job?.failed != null) ...[
+            Text(
+              '下载中断：${job!.failed}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 9.5, color: theme.colorScheme.error),
             ),
-            icon: const Icon(Icons.play_arrow_rounded, size: 15),
-            label: const Text('离线播放', style: TextStyle(fontSize: 11.5)),
+            const SizedBox(height: 4),
+          ] else if (job?.cancelled == true) ...[
+            Text(
+              '已取消下载',
+              style: TextStyle(
+                fontSize: 9.5,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (anime.downloadedCount > 0)
+                M3EButton.icon(
+                  style: M3EButtonStyle.tonal,
+                  size: M3EButtonSize.xs,
+                  onPressed: widget.onOpen,
+                  icon: const Icon(M3EIcons.play_arrow_rounded, size: 15),
+                  label: const Text('离线播放'),
+                ),
+              if (!anime.isComplete)
+                M3EButton.icon(
+                  style: M3EButtonStyle.tonal,
+                  size: M3EButtonSize.xs,
+                  onPressed: widget.onDownloadMissing,
+                  icon: Icon(
+                    job?.failed != null || job?.cancelled == true
+                        ? M3EIcons.refresh_rounded
+                        : M3EIcons.download_rounded,
+                    size: 15,
+                  ),
+                  label: Text(
+                    job?.failed != null || job?.cancelled == true
+                        ? '重新下载'
+                        : '缓存剩余 ${anime.episodes.length - anime.downloadedCount} 集',
+                  ),
+                ),
+            ],
           ),
         ],
       ],
@@ -1272,6 +1412,7 @@ class _CachedEpisodeList extends StatelessWidget {
     required this.onPlay,
     required this.onDelete,
     required this.onRefresh,
+    required this.onDownload,
   });
 
   final CachedAnime anime;
@@ -1279,6 +1420,7 @@ class _CachedEpisodeList extends StatelessWidget {
   final void Function(CachedEpisode episode) onPlay;
   final void Function(CachedEpisode episode) onDelete;
   final void Function(CachedEpisode episode) onRefresh;
+  final void Function(CachedEpisode episode) onDownload;
 
   @override
   Widget build(BuildContext context) {
@@ -1305,7 +1447,9 @@ class _CachedEpisodeList extends StatelessWidget {
     );
   }
 
-  /// 一集一行：集名 + 状态 + 播放 / 菜单。
+  /// 一集一行：集名 + 状态 + 播放 / 重新缓存 / 菜单。
+  ///
+  /// 未缓存的集整行可点，直接重新加入下载队列。
   Widget _buildRow(
     BuildContext context,
     ThemeData theme,
@@ -1316,96 +1460,128 @@ class _CachedEpisodeList extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(top: 4),
-      child: Row(
-        children: [
-          // 状态点：已缓存=实心，未缓存=空心，下载中=转圈。
-          SizedBox(
-            width: 16,
-            height: 16,
-            child: downloading
-                ? const CircularProgressIndicator(strokeWidth: 1.7)
-                : Icon(
-                    ready
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: 14,
-                    color: ready
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.5,
-                          ),
-                  ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  episode.episodeTitle.isEmpty ? '第 ? 话' : episode.episodeTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: ready
-                        ? theme.colorScheme.onSurface
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                Text(
-                  episodeMeta(episode),
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    color: theme.colorScheme.onSurfaceVariant.withValues(
-                      alpha: 0.8,
+      child: AppTappable(
+        borderRadius: BorderRadius.circular(8),
+        onTap: downloading
+            ? null
+            : () => ready ? onPlay(episode) : onDownload(episode),
+        child: Row(
+          children: [
+            // 状态点：已缓存=实心，未缓存=空心，下载中=转圈。
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: downloading
+                  ? const M3EProgressIndicator.circular(
+                      strokeWidth: 1.7,
+                      size: 16,
+                    )
+                  : Icon(
+                      ready
+                          ? M3EIcons.check_circle_rounded
+                          : M3EIcons.radio_button_unchecked_rounded,
+                      size: 14,
+                      color: ready
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.5,
+                            ),
+                    ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    episode.episodeTitle.isEmpty
+                        ? '第 ? 话'
+                        : episode.episodeTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: ready
+                          ? theme.colorScheme.onSurface
+                          : theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          if (ready)
-            IconButton(
-              onPressed: () => onPlay(episode),
-              icon: const Icon(Icons.play_circle_outline_rounded, size: 19),
-              tooltip: '播放这一集',
-              visualDensity: VisualDensity.compact,
-            ),
-          IconButton(
-            icon: Icon(
-              Icons.more_vert_rounded,
-              size: 17,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            tooltip: '这一集',
-            onPressed: () async {
-              final picked = await showAppMenuAt<String>(
-                context: context,
-                anchorContext: context,
-                items: [
-                  if (ready)
-                    const AppMenuItem(
-                      value: 'refresh',
-                      label: '更新弹幕与字幕',
-                      icon: Icons.cloud_sync_outlined,
+                  Text(
+                    ready ? episodeMeta(episode) : '未缓存 · 点击重新下载',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      color: ready
+                          ? theme.colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.8,
+                            )
+                          : theme.colorScheme.primary,
                     ),
-                  const AppMenuItem(
-                    value: 'delete',
-                    label: '删除这一集',
-                    icon: Icons.delete_outline_rounded,
-                    destructive: true,
                   ),
                 ],
-              );
-              switch (picked) {
-                case 'refresh':
-                  onRefresh(episode);
-                case 'delete':
-                  onDelete(episode);
-              }
-            },
-          ),
-        ],
+              ),
+            ),
+            if (ready)
+              M3EIconButton(
+                variant: M3EIconButtonVariant.standard,
+                onPressed: () => onPlay(episode),
+                icon: const Icon(
+                  M3EIcons.play_circle_outline_rounded,
+                  size: 19,
+                ),
+                tooltip: '播放这一集',
+              )
+            else if (!downloading)
+              M3EIconButton(
+                variant: M3EIconButtonVariant.standard,
+                onPressed: () => onDownload(episode),
+                icon: const Icon(M3EIcons.download_rounded, size: 19),
+                tooltip: '重新缓存这一集',
+              ),
+            M3EIconButton(
+              variant: M3EIconButtonVariant.standard,
+              icon: Icon(
+                M3EIcons.more_vert_rounded,
+                size: 17,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              tooltip: '这一集',
+              onPressed: () async {
+                final picked = await showAppMenuAt<String>(
+                  context: context,
+                  anchorContext: context,
+                  items: [
+                    if (ready)
+                      const AppMenuItem(
+                        value: 'refresh',
+                        label: '更新弹幕与字幕',
+                        icon: M3EIcons.cloud_sync_outlined,
+                      ),
+                    if (!ready)
+                      const AppMenuItem(
+                        value: 'download',
+                        label: '重新缓存',
+                        icon: M3EIcons.download_rounded,
+                      ),
+                    const AppMenuItem(
+                      value: 'delete',
+                      label: '删除这一集',
+                      icon: M3EIcons.delete_outline_rounded,
+                      destructive: true,
+                    ),
+                  ],
+                );
+                switch (picked) {
+                  case 'refresh':
+                    onRefresh(episode);
+                  case 'download':
+                    onDownload(episode);
+                  case 'delete':
+                    onDelete(episode);
+                }
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

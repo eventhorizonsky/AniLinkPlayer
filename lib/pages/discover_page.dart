@@ -1,8 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../app_scope.dart';
+import '../design/app_search_field.dart';
+import '../design/app_snackbar.dart';
 import '../models/catalog.dart';
 import '../models/paged.dart';
 import '../utils/motion.dart';
@@ -47,79 +50,49 @@ class DiscoverPage extends StatefulWidget {
   State<DiscoverPage> createState() => _DiscoverPageState();
 }
 
-class _DiscoverPageState extends State<DiscoverPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 5, vsync: this);
-
-  @override
-  void initState() {
-    super.initState();
-    _tabs.addListener(_onTabChanged);
-  }
-
-  @override
-  void dispose() {
-    _tabs.removeListener(_onTabChanged);
-    _tabs.dispose();
-    super.dispose();
-  }
-
-  void _onTabChanged() {
-    if (_tabs.indexIsChanging) return;
-    setState(() {});
-  }
+class _DiscoverPageState extends State<DiscoverPage> {
+  int _tab = 0;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('发现'),
-        bottom: TabBar(
-          controller: _tabs,
-          // 5 个 Tab 在窄屏上一行放不下，改成可滚动，
-          // 避免文字被压成两行或省略号。
-          isScrollable: true,
-          // MD3：可滚动 TabBar 必须显式贴左（`start`），
-          // 默认居中会让首项在宽屏上从屏幕中间开始，看着像漏了一半。
-          tabAlignment: TabAlignment.start,
-          labelColor: theme.colorScheme.primary,
-          unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-          labelStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-          unselectedLabelStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
-          indicatorSize: TabBarIndicatorSize.label,
-          indicatorWeight: 3,
-          indicatorColor: theme.colorScheme.primary,
-          dividerColor: theme.dividerColor,
-          splashBorderRadius: BorderRadius.circular(8),
-          tabs: const [
-            Tab(text: '媒体库检索'),
-            Tab(text: '番剧资料库'),
-            Tab(text: '排行榜'),
-            Tab(text: '新番时间表'),
-            Tab(text: '猜你喜欢'),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabs,
+      appBar: const M3EAppBar.top(titleText: '发现'),
+      body: Column(
         children: [
-          // TabBarView 的子页离开视野会被销毁重建，用 AutomaticKeepAlive
-          // 保住各自的状态（搜索词、页码、滚动位置）。
-          _KeepAlive(
-            child: AnimeSearchTab(initialKeyword: widget.initialKeyword),
+          M3ETabs(
+            // 5 个 Tab 在窄屏上一行放不下，改成可滚动，
+            // 避免文字被压成两行或省略号。
+            scrollable: true,
+            // 可滚动标签栏必须显式贴左（`leading`），
+            // 默认居中会让首项在宽屏上从屏幕中间开始，看着像漏了一半。
+            alignment: M3ETabsAlignment.leading,
+            selectedIndex: _tab,
+            onTabSelected: (index) => setState(() => _tab = index),
+            tabs: const [
+              M3ETab(label: '媒体库检索'),
+              M3ETab(label: '番剧资料库'),
+              M3ETab(label: '排行榜'),
+              M3ETab(label: '新番时间表'),
+              M3ETab(label: '猜你喜欢'),
+            ],
           ),
-          const _KeepAlive(child: BangumiLibraryTab()),
-          const _KeepAlive(child: BangumiRankTab()),
-          const _KeepAlive(child: ScheduleTab()),
-          const _KeepAlive(child: RecommendTab()),
+          Expanded(
+            child: M3ETabsView(
+              selectedIndex: _tab,
+              onTabSelected: (index) => setState(() => _tab = index),
+              children: [
+                // 子页离开视野会被销毁重建，用 AutomaticKeepAlive
+                // 保住各自的状态（搜索词、页码、滚动位置）。
+                _KeepAlive(
+                  child: AnimeSearchTab(initialKeyword: widget.initialKeyword),
+                ),
+                const _KeepAlive(child: BangumiLibraryTab()),
+                const _KeepAlive(child: BangumiRankTab()),
+                const _KeepAlive(child: ScheduleTab()),
+                const _KeepAlive(child: RecommendTab()),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -285,29 +258,28 @@ class _AnimeSearchTabState extends State<AnimeSearchTab> {
       child: Row(
         children: [
           Expanded(
-            child: TextField(
+            child: AppSearchField(
               controller: _input,
               textInputAction: TextInputAction.search,
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                hintText: '搜索番剧…',
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                suffixIcon: _input.text.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        tooltip: '清空',
-                        onPressed: _clear,
-                      ),
-                isDense: true,
-              ),
+              placeholder: '搜索番剧…',
+              leadingIcon: M3EIcons.search_rounded,
+              trailing: _input.text.isEmpty
+                  ? null
+                  : M3EIconButton(
+                      variant: M3EIconButtonVariant.standard,
+                      size: M3EIconButtonSize.xs,
+                      icon: const Icon(M3EIcons.close_rounded, size: 18),
+                      tooltip: '清空',
+                      onPressed: _clear,
+                    ),
             ),
           ),
           const SizedBox(width: 8),
-          FilledButton(
+          M3EButton.filled(
             onPressed: _loading ? null : _submit,
-            style: FilledButton.styleFrom(
+            decoration: M3EButtonDecoration(
               minimumSize: const Size(64, 44),
               padding: const EdgeInsets.symmetric(horizontal: 16),
             ),
@@ -328,7 +300,7 @@ class _AnimeSearchTabState extends State<AnimeSearchTab> {
     final error = _error;
     final items = _page.items;
 
-    return RefreshIndicator(
+    return M3ERefreshIndicator(
       onRefresh: _reload,
       child: CustomScrollView(
         controller: _scroll,
@@ -339,7 +311,7 @@ class _AnimeSearchTabState extends State<AnimeSearchTab> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyBlock(
-                icon: Icons.cloud_off_rounded,
+                icon: M3EIcons.cloud_off_rounded,
                 title: '加载失败',
                 hint: error,
                 isError: true,
@@ -351,8 +323,8 @@ class _AnimeSearchTabState extends State<AnimeSearchTab> {
               hasScrollBody: false,
               child: EmptyBlock(
                 icon: _applied.isEmpty
-                    ? Icons.movie_filter_rounded
-                    : Icons.search_off_rounded,
+                    ? M3EIcons.movie_filter_rounded
+                    : M3EIcons.search_off_rounded,
                 title: _applied.isEmpty ? '番剧列表为空' : '没有找到匹配的番剧',
                 hint: _applied.isEmpty ? '下拉重试' : '换个关键词试试，或去「番剧资料库」浏览',
               ),
@@ -635,23 +607,22 @@ class _BangumiLibraryTabState extends State<BangumiLibraryTab> {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
       child: Column(
         children: [
-          TextField(
+          AppSearchField(
             controller: _input,
             textInputAction: TextInputAction.search,
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => unawaited(_search()),
-            decoration: InputDecoration(
-              hintText: '搜索弹弹番剧库…（至少 2 个字）',
-              prefixIcon: const Icon(Icons.storage_rounded, size: 20),
-              suffixIcon: _input.text.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      tooltip: '清空',
-                      onPressed: _clearSearch,
-                    ),
-              isDense: true,
-            ),
+            placeholder: '搜索弹弹番剧库…（至少 2 个字）',
+            leadingIcon: M3EIcons.storage_rounded,
+            trailing: _input.text.isEmpty
+                ? null
+                : M3EIconButton(
+                    variant: M3EIconButtonVariant.standard,
+                    size: M3EIconButtonSize.xs,
+                    icon: const Icon(M3EIcons.close_rounded, size: 18),
+                    tooltip: '清空',
+                    onPressed: _clearSearch,
+                  ),
           ),
           if (!searching && _seasons.isNotEmpty)
             Padding(
@@ -699,11 +670,9 @@ class _BangumiLibraryTabState extends State<BangumiLibraryTab> {
                       ),
                     ),
                   ),
-                  TextButton(
+                  M3EButton.text(
                     onPressed: _clearSearch,
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                    ),
+                    size: M3EButtonSize.xs,
                     child: const Text('返回季度浏览'),
                   ),
                 ],
@@ -722,7 +691,7 @@ class _BangumiLibraryTabState extends State<BangumiLibraryTab> {
     final error = _searchError ?? _error;
     final items = _items;
 
-    return RefreshIndicator(
+    return M3ERefreshIndicator(
       onRefresh: () async {
         if (_keyword.isNotEmpty) {
           await _search();
@@ -739,7 +708,7 @@ class _BangumiLibraryTabState extends State<BangumiLibraryTab> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyBlock(
-                icon: Icons.cloud_off_rounded,
+                icon: M3EIcons.cloud_off_rounded,
                 title: '加载失败',
                 hint: error,
                 isError: true,
@@ -751,7 +720,7 @@ class _BangumiLibraryTabState extends State<BangumiLibraryTab> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyBlock(
-                icon: Icons.videocam_off_rounded,
+                icon: M3EIcons.videocam_off_rounded,
                 title: _keyword.isNotEmpty ? '没有找到相关番剧' : '该季度暂无番剧',
                 hint: _keyword.isNotEmpty ? '换个关键词试试' : null,
               ),
@@ -808,8 +777,8 @@ class _BangumiLibraryTabState extends State<BangumiLibraryTab> {
   }
 }
 
-/// 紧凑的下拉选择器（年份/月份）。
-class _SeasonDropdown<T> extends StatelessWidget {
+/// 紧凑的下拉选择器（年份/月份/排序/类型），基于 [M3EDropdownMenu]。
+class _SeasonDropdown<T> extends StatefulWidget {
   const _SeasonDropdown({
     required this.label,
     required this.value,
@@ -825,36 +794,74 @@ class _SeasonDropdown<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   @override
+  State<_SeasonDropdown<T>> createState() => _SeasonDropdownState<T>();
+}
+
+class _SeasonDropdownState<T> extends State<_SeasonDropdown<T>> {
+  final M3EDropdownController<T> _controller = M3EDropdownController<T>();
+  late List<M3EDropdownItem<T>> _menuItems = _buildItems();
+
+  List<M3EDropdownItem<T>> _buildItems() {
+    return [
+      for (final item in widget.items)
+        M3EDropdownItem<T>(
+          label: widget.labelOf(item),
+          value: item,
+          selected: item == widget.value,
+        ),
+    ];
+  }
+
+  @override
+  void didUpdateWidget(covariant _SeasonDropdown<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value ||
+        oldWidget.items != widget.items ||
+        oldWidget.labelOf != widget.labelOf) {
+      _menuItems = _buildItems();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
+    return M3EDropdownMenu<T>(
+      controller: _controller,
+      items: _menuItems,
+      singleSelect: true,
+      showChipAnimation: false,
+      containerRadius: 12,
+      fieldStyle: M3EDropdownFieldStyle(
+        hintText: widget.label,
+        hintStyle: TextStyle(
+          fontSize: 12.5,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        selectedTextStyle: TextStyle(
+          fontSize: 12.5,
+          color: theme.colorScheme.onSurface,
+        ),
+        backgroundColor: theme.colorScheme.surfaceContainerHighest,
+        foregroundColor: theme.colorScheme.onSurfaceVariant,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         borderRadius: BorderRadius.circular(9),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          value: value != null && items.contains(value) ? value : null,
-          hint: Text(label, style: const TextStyle(fontSize: 12.5)),
-          isDense: true,
-          icon: Icon(
-            Icons.expand_more_rounded,
-            size: 18,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          style: TextStyle(fontSize: 12.5, color: theme.colorScheme.onSurface),
-          dropdownColor: theme.colorScheme.surfaceContainerHighest,
-          items: [
-            for (final item in items)
-              DropdownMenuItem<T>(value: item, child: Text(labelOf(item))),
-          ],
-          onChanged: (next) {
-            if (next != null) onChanged(next);
-          },
+        showArrow: false,
+        suffixIcon: Icon(
+          M3EIcons.expand_more_rounded,
+          size: 18,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
+      onSelectionChanged: (selected) {
+        final value = selected.firstOrNull?.value;
+        if (value != null) widget.onChanged(value);
+      },
     );
   }
 }
@@ -1092,8 +1099,6 @@ class _BangumiRankTabState extends State<BangumiRankTab> {
   }
 
   Widget _buildToolbar(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
       child: Column(
@@ -1117,32 +1122,27 @@ class _BangumiRankTabState extends State<BangumiRankTab> {
                 onChanged: (value) => _applyFilter(() => _platform = value),
               ),
               const Spacer(),
-              IconButton(
+              M3EIconButton(
+                variant: _expanded
+                    ? M3EIconButtonVariant.tonal
+                    : M3EIconButtonVariant.standard,
+                size: M3EIconButtonSize.xs,
                 onPressed: () => setState(() => _expanded = !_expanded),
                 icon: Icon(
                   _expanded
-                      ? Icons.filter_alt_rounded
-                      : Icons.filter_alt_outlined,
+                      ? M3EIcons.filter_alt_rounded
+                      : M3EIcons.filter_alt_outlined,
                   size: 20,
                 ),
                 tooltip: _expanded ? '收起筛选' : '更多筛选',
-                style: IconButton.styleFrom(
-                  backgroundColor: _expanded
-                      ? theme.colorScheme.primary.withValues(alpha: 0.18)
-                      : theme.colorScheme.surfaceContainerHighest,
-                  minimumSize: const Size(36, 34),
-                  padding: EdgeInsets.zero,
-                ),
               ),
               if (_hasFilter)
-                IconButton(
+                M3EIconButton(
+                  variant: M3EIconButtonVariant.standard,
+                  size: M3EIconButtonSize.xs,
                   onPressed: _reset,
-                  icon: const Icon(Icons.restore_rounded, size: 19),
+                  icon: const Icon(M3EIcons.restore_rounded, size: 19),
                   tooltip: '重置筛选',
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size(36, 34),
-                    padding: EdgeInsets.zero,
-                  ),
                 ),
             ],
           ),
@@ -1220,7 +1220,7 @@ class _BangumiRankTabState extends State<BangumiRankTab> {
     final error = _error;
     final items = _page.items;
 
-    return RefreshIndicator(
+    return M3ERefreshIndicator(
       onRefresh: _reload,
       child: CustomScrollView(
         controller: _scroll,
@@ -1230,7 +1230,7 @@ class _BangumiRankTabState extends State<BangumiRankTab> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyBlock(
-                icon: Icons.cloud_off_rounded,
+                icon: M3EIcons.cloud_off_rounded,
                 title: '排行榜获取失败',
                 hint: error,
                 isError: true,
@@ -1241,7 +1241,7 @@ class _BangumiRankTabState extends State<BangumiRankTab> {
             const SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyBlock(
-                icon: Icons.movie_filter_rounded,
+                icon: M3EIcons.movie_filter_rounded,
                 title: '没有符合条件的动画',
                 hint: '换个筛选条件试试',
               ),
@@ -1353,29 +1353,11 @@ class _FilterChipGroup extends StatelessWidget {
             separatorBuilder: (_, _) => const SizedBox(width: 6),
             itemBuilder: (context, index) {
               final option = options[index];
-              final active = option == selected;
-              return GestureDetector(
-                onTap: () => onSelected(option),
-                child: Container(
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 11),
-                  decoration: BoxDecoration(
-                    color: active
-                        ? theme.colorScheme.primary.withValues(alpha: 0.18)
-                        : theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    option,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-                      color: active
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
+              return M3EChip(
+                type: M3EChipType.filter,
+                label: option,
+                selected: option == selected,
+                onPressed: () => onSelected(option),
               );
             },
           ),
@@ -1446,13 +1428,11 @@ class _ScheduleTabState extends State<ScheduleTab> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     if (_loading) return const PosterGridSkeleton(count: 9);
 
     if (_error != null) {
       return EmptyBlock(
-        icon: Icons.cloud_off_rounded,
+        icon: M3EIcons.cloud_off_rounded,
         title: '新番数据加载失败',
         hint: _error,
         isError: true,
@@ -1478,49 +1458,20 @@ class _ScheduleTabState extends State<ScheduleTab> {
               final isToday = index == DateTime.now().weekday % 7;
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                child: ChoiceChip(
+                child: M3EChip(
+                  type: M3EChipType.filter,
+                  label:
+                      '${ScheduleAnime.weekdayLabels[index]}  $count'
+                      '${isToday ? ' •' : ''}',
                   selected: active,
-                  onSelected: (_) => setState(() => _day = index),
-                  showCheckmark: false,
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  avatar: Text(
-                    ScheduleAnime.weekdayLabels[index],
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                  label: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '$count',
-                        style: const TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (isToday) ...[
-                        const SizedBox(width: 4),
-                        Container(
-                          width: 5,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  onPressed: () => setState(() => _day = index),
                 ),
               );
             },
           ),
         ),
         Expanded(
-          child: RefreshIndicator(
+          child: M3ERefreshIndicator(
             onRefresh: _load,
             child: list.isEmpty
                 ? ListView(
@@ -1528,7 +1479,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
                     children: const [
                       SizedBox(height: 80),
                       EmptyBlock(
-                        icon: Icons.coffee_outlined,
+                        icon: M3EIcons.coffee_outlined,
                         title: '该日暂无新番',
                         hint: '下拉可重试',
                       ),
@@ -1667,8 +1618,7 @@ class _RecommendTabState extends State<RecommendTab> {
     if (!mounted) return;
     if (!ok) {
       setState(() => _generating = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('生成失败，请稍后重试')));
+      showAppSnackBar(context, message: '生成失败，请稍后重试');
       return;
     }
     _startPolling();
@@ -1682,7 +1632,7 @@ class _RecommendTabState extends State<RecommendTab> {
 
     if (_error != null) {
       return EmptyBlock(
-        icon: Icons.cloud_off_rounded,
+        icon: M3EIcons.cloud_off_rounded,
         title: '加载失败',
         hint: _error,
         isError: true,
@@ -1693,7 +1643,7 @@ class _RecommendTabState extends State<RecommendTab> {
     // 未绑定 Bangumi：推荐无从算起，直接给引导。
     if (_status?.bound != true) {
       return EmptyBlock(
-        icon: Icons.link_off_rounded,
+        icon: M3EIcons.link_off_rounded,
         title: '需要先绑定 Bangumi',
         hint:
             '猜你喜欢会根据你在 Bangumi 的收藏计算推荐。\n'
@@ -1731,26 +1681,27 @@ class _RecommendTabState extends State<RecommendTab> {
                   ],
                 ),
               ),
-              TextButton.icon(
+              M3EButton.icon(
+                style: M3EButtonStyle.text,
+                size: M3EButtonSize.sm,
                 onPressed: _generating ? null : () => unawaited(_generate()),
                 icon: _generating
                     ? const SizedBox(
                         width: 14,
                         height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 1.8),
+                        child: M3EProgressIndicator.circular(
+                          size: 14,
+                          strokeWidth: 1.8,
+                        ),
                       )
-                    : const Icon(Icons.auto_awesome_rounded, size: 16),
+                    : const Icon(M3EIcons.auto_awesome_rounded, size: 16),
                 label: Text(_generating ? '生成中' : '重新生成'),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  textStyle: const TextStyle(fontSize: 12),
-                ),
               ),
             ],
           ),
         ),
         Expanded(
-          child: RefreshIndicator(
+          child: M3ERefreshIndicator(
             onRefresh: _load,
             child: _items.isEmpty
                 ? ListView(
@@ -1758,7 +1709,7 @@ class _RecommendTabState extends State<RecommendTab> {
                     children: [
                       const SizedBox(height: 70),
                       EmptyBlock(
-                        icon: Icons.auto_awesome_outlined,
+                        icon: M3EIcons.auto_awesome_outlined,
                         title: _generating ? '正在计算…' : '还没有推荐结果',
                         hint: _generating
                             ? '服务端正在按你的收藏计算，稍等一会儿。'

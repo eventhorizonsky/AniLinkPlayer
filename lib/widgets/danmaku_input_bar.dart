@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../design/app_sheet.dart';
 
@@ -231,7 +232,7 @@ class DanmakuInputBarState extends State<DanmakuInputBar> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final fontSize = widget.compact ? 13.0 : 14.0;
-    final height = widget.compact ? 38.0 : 42.0;
+    final height = widget.compact ? 40.0 : 44.0;
 
     // 取色方向：压画面用白色系，贴页面背景用主题色。
     final onVideo = widget.onVideo;
@@ -246,14 +247,42 @@ class DanmakuInputBarState extends State<DanmakuInputBar> {
         ? Colors.white.withValues(alpha: 0.45)
         : theme.colorScheme.outlineVariant;
 
+    // 弹幕条是贴在视频画面上的紧凑胶囊输入框，不是表单里的 56dp 大输入框。
+    // 用 M3E 的局部主题把它压回 38/42dp 的胶囊高度，保留 expressive 的
+    // 形状/按压反馈，但不把播放器底栏撑成一块灰色大砖。
+    final m3e = M3ETheme.of(context);
+    final compactFieldTheme = m3e.textFieldTheme.copyWith(
+      // M3E 的容器绘制会额外占 0.2dp 左右，留 0.5dp 余量避免 RenderFlex 溢出。
+      containerHeight: height - 0.5,
+      verticalPadding: 0,
+      horizontalPadding: 12,
+      density: 0,
+      filledShape: BorderRadius.circular(height / 2),
+      activeIndicatorWidth: 0,
+      focusActiveIndicatorWidth: 0,
+      inputTextStyle: TextStyle(
+        fontSize: fontSize,
+        color: textColor,
+        height: 1.2,
+      ),
+      colors: M3ETextFieldColorTheme(
+        containerColor: WidgetStatePropertyAll(fillColor),
+        inputTextColor: WidgetStatePropertyAll(textColor),
+        affixColor: WidgetStatePropertyAll(hintColor),
+        caretColor: WidgetStatePropertyAll(theme.colorScheme.primary),
+        activeIndicatorColor: const WidgetStatePropertyAll(Colors.transparent),
+        focusRingColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+    );
+
     return Row(
       children: [
         // 颜色入口：一个圆点比一个调色盘图标更直白（当前颜色就是内容本身）。
-        Tooltip(
+        M3ETooltip(
           message: '弹幕颜色',
-          child: InkResponse(
+          child: GestureDetector(
             onTap: widget.enabled ? _pickColor : null,
-            radius: height / 2,
+            behavior: HitTestBehavior.opaque,
             child: Container(
               width: height,
               height: height,
@@ -274,53 +303,21 @@ class DanmakuInputBarState extends State<DanmakuInputBar> {
         Expanded(
           child: SizedBox(
             height: height,
-            child: TextField(
-              controller: _text,
-              focusNode: _focus,
-              enabled: widget.enabled,
-              maxLength: widget.maxLength,
-              maxLines: 1,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => unawaited(_submit()),
-              // 点输入框以外的任何地方都收起键盘。
-              //
-              // 之前没有这一条：输入框一旦获得焦点，只有按「发送」或
-              // 系统返回键才收得掉。而播放页在编辑态把画面手势全屏蔽了，
-              // 于是用户点画面、点控制栏、点哪里都没反应，
-              // 视频还停在「因编辑而暂停」的状态上。
-              onTapOutside: (_) => _focus.unfocus(),
-              style: TextStyle(
-                fontSize: fontSize,
-                color: textColor,
-                height: 1.2,
-              ),
-              cursorColor: theme.colorScheme.primary,
-              decoration: InputDecoration(
-                isDense: true,
-                counterText: '',
-                hintText: '发一条友善的弹幕吧',
-                hintStyle: TextStyle(fontSize: fontSize, color: hintColor),
-                filled: true,
-                fillColor: fillColor,
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: widget.compact ? 9 : 11,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(height / 2),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(height / 2),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(height / 2),
-                  borderSide: BorderSide(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.7),
-                    width: 1.4,
-                  ),
-                ),
+            child: M3ETheme(
+              data: m3e.copyWith(textFieldTheme: compactFieldTheme),
+              child: M3ETextField(
+                controller: _text,
+                focusNode: _focus,
+                enabled: widget.enabled,
+                maxLength: widget.maxLength,
+                maxLines: 1,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => unawaited(_submit()),
+                // 点输入框以外的任何地方都收起键盘。
+                onTapOutside: (_) => _focus.unfocus(),
+                placeholder: '发一条友善的弹幕吧',
+                showCounter: false,
+                density: 0,
               ),
             ),
           ),
@@ -341,33 +338,28 @@ class DanmakuInputBarState extends State<DanmakuInputBar> {
     final disabledIcon = widget.onVideo
         ? Colors.white.withValues(alpha: 0.45)
         : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6);
+    final background = canSend ? theme.colorScheme.primary : disabledFill;
+    final foreground = canSend ? theme.colorScheme.onPrimary : disabledIcon;
 
-    return Tooltip(
-      message: '发送弹幕',
-      child: Material(
-        color: canSend ? theme.colorScheme.primary : disabledFill,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: canSend ? () => unawaited(_submit()) : null,
-          child: SizedBox(
-            width: height,
-            height: height,
-            child: _sending
-                ? const Center(
-                    child: SizedBox(
-                      width: 15,
-                      height: 15,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                : Icon(
-                    Icons.send_rounded,
-                    size: widget.compact ? 17 : 18,
-                    color: canSend ? theme.colorScheme.onPrimary : disabledIcon,
-                  ),
-          ),
-        ),
+    return M3EIconButton(
+      variant: M3EIconButtonVariant.filled,
+      size: M3EIconButtonSize.sm,
+      tooltip: '发送弹幕',
+      onPressed: canSend ? () => unawaited(_submit()) : null,
+      icon: _sending
+          ? M3EProgressIndicator.circular(
+              size: 15,
+              strokeWidth: 2,
+              color: foreground,
+            )
+          : Icon(
+              M3EIcons.send_rounded,
+              size: widget.compact ? 17 : 18,
+              color: foreground,
+            ),
+      decoration: M3EIconButtonDecoration(
+        backgroundColor: WidgetStatePropertyAll(background),
+        foregroundColor: WidgetStatePropertyAll(foreground),
       ),
     );
   }

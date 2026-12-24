@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../design/app_sheet.dart';
 
@@ -34,7 +35,6 @@ class _LoginSheetState extends State<LoginSheet> {
   final TextEditingController _account = TextEditingController();
   final TextEditingController _password = TextEditingController();
   bool _loading = false;
-  bool _obscure = true;
   bool _remember = false;
   String? _error;
 
@@ -138,51 +138,57 @@ class _LoginSheetState extends State<LoginSheet> {
                 ),
               ],
               const SizedBox(height: 16),
-              TextField(
+              M3ETextField(
                 controller: _account,
-                autofillHints: const [AutofillHints.username],
-                decoration: const InputDecoration(
-                  labelText: '账号',
-                  prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
-                ),
+                label: '账号',
+                leading: const Icon(M3EIcons.person_outline_rounded, size: 20),
               ),
               const SizedBox(height: 12),
-              TextField(
+              M3ETextField(
                 controller: _password,
-                obscureText: _obscure,
-                autofillHints: const [AutofillHints.password],
+                label: '密码',
+                obscureText: true,
+                showPasswordToggle: true,
                 onSubmitted: (_) => _submit(),
-                decoration: InputDecoration(
-                  labelText: '密码',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscure
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      size: 20,
-                    ),
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                  ),
-                ),
+                leading: const Icon(M3EIcons.lock_outline_rounded, size: 20),
               ),
 
               // 记住密码：自动续签的前提。必须让用户看得见、关得掉。
-              SwitchListTile(
-                value: _remember,
-                onChanged: (value) => setState(() => _remember = value),
-                contentPadding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-                title: const Text('记住密码', style: TextStyle(fontSize: 14)),
-                subtitle: Text(
-                  _remember
-                      ? '密码加密保存在本机（Android Keystore），'
-                            '登录过期时自动续签'
-                      : '不保存密码：登录过期后需要手动重新登录',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 11,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '记住密码',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _remember
+                                ? '密码加密保存在本机（Android Keystore），'
+                                      '登录过期时自动续签'
+                                : '不保存密码：登录过期后需要手动重新登录',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    M3ESwitch(
+                      value: _remember,
+                      onChanged: (value) => setState(() => _remember = value),
+                    ),
+                  ],
                 ),
               ),
 
@@ -199,13 +205,12 @@ class _LoginSheetState extends State<LoginSheet> {
               const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(
+                child: M3EButton.filled(
                   onPressed: _loading ? null : _submit,
                   child: _loading
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                      ? const M3EProgressIndicator.circular(
+                          size: 18,
+                          strokeWidth: 2,
                         )
                       : const Text('登录'),
                 ),

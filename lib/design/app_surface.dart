@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../utils/motion.dart';
 import 'design_tokens.dart';
@@ -102,38 +106,41 @@ class AppSurface extends StatelessWidget {
         clipBehavior: clipBehavior,
         child: content,
       );
+      // 玻璃模式由 LiquidGlass 自绘 rim，这里只在显式 borderSide 时描边。
+      if (borderSide != null) {
+        surface = DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(effectiveRadius),
+            border: Border.fromBorderSide(borderSide!),
+          ),
+          child: surface,
+        );
+      }
+      if (onTap != null) {
+        surface = _PressableSurface(
+          onTap: onTap!,
+          radius: effectiveRadius,
+          pressScale: tokens.pressScale,
+          child: surface,
+        );
+      }
     } else {
-      surface = Material(
-        color: color ?? _md3ColorFor(role, scheme),
+      // MD3 风格：统一使用 M3E 卡片（filled + expressive 按压/形状动效）。
+      // 描边由 M3ECard.border 处理，点击反馈由 M3ECard.onPressed 处理，
+      // 不再混用 Material + InkWell。
+      surface = M3ECard(
+        variant: M3ECardVariant.filled,
+        padding: EdgeInsets.zero,
         borderRadius: BorderRadius.circular(effectiveRadius),
+        color: color ?? _md3ColorFor(role, scheme),
+        border:
+            borderSide ??
+            (hairline
+                ? BorderSide(color: tokens.hairlineColor(scheme), width: 1)
+                : null),
+        onPressed: onTap,
         clipBehavior: clipBehavior,
         child: content,
-      );
-    }
-
-    // 玻璃模式由 LiquidGlass 自绘 rim，这里只在 MD3 或显式 borderSide 时描边。
-    if ((hairline && !tokens.isGlass) || borderSide != null) {
-      final side =
-          borderSide ??
-          BorderSide(
-            color: tokens.hairlineColor(scheme),
-            width: tokens.isGlass ? 0.5 : 1,
-          );
-      surface = DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(effectiveRadius),
-          border: Border.fromBorderSide(side),
-        ),
-        child: surface,
-      );
-    }
-
-    if (onTap != null) {
-      surface = _PressableSurface(
-        onTap: onTap!,
-        radius: effectiveRadius,
-        pressScale: tokens.pressScale,
-        child: surface,
       );
     }
 
@@ -256,7 +263,7 @@ class _PressableSurfaceState extends State<_PressableSurface> {
     if (!widget.pressScale) {
       return Material(
         type: MaterialType.transparency,
-        child: InkWell(
+        child: AppTappable(
           onTap: widget.onTap,
           borderRadius: borderRadius,
           child: widget.child,
@@ -274,7 +281,7 @@ class _PressableSurfaceState extends State<_PressableSurface> {
           );
           final shrink = PressFeedback.shrinkFor(size);
 
-          return InkWell(
+          return AppTappable(
             onTap: widget.onTap,
             borderRadius: borderRadius,
             // 玻璃风格不使用水波纹，但必须保留 InkWell 的焦点/键盘/

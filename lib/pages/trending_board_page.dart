@@ -1,6 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../app_scope.dart';
 import '../models/trending.dart';
@@ -21,7 +25,7 @@ class TrendingBoardPage extends StatefulWidget {
     super.key,
     required this.board,
     required this.title,
-    this.icon = Icons.local_fire_department_rounded,
+    this.icon = M3EIcons.local_fire_department_rounded,
   });
 
   /// 首页已经拉到的那份榜单（先渲染，避免白屏）。
@@ -67,7 +71,7 @@ class _TrendingBoardPageState extends State<TrendingBoardPage> {
 
     return Scaffold(
       appBar: SecondaryAppBar(title: widget.title, showHome: false),
-      body: RefreshIndicator(
+      body: M3ERefreshIndicator(
         onRefresh: _refresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -139,7 +143,7 @@ class _RankRow extends StatelessWidget {
       color: theme.colorScheme.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(13),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: AppTappable(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(9),
@@ -197,7 +201,7 @@ class _RankRow extends StatelessWidget {
                       children: [
                         if (item.rating != null) ...[
                           const Icon(
-                            Icons.star_rounded,
+                            M3EIcons.star_rounded,
                             size: 12,
                             color: Color(0xFFFBBF24),
                           ),
@@ -214,7 +218,7 @@ class _RankRow extends StatelessWidget {
                         ],
                         if (item.heatLabel != null) ...[
                           Icon(
-                            Icons.local_fire_department_rounded,
+                            M3EIcons.local_fire_department_rounded,
                             size: 12,
                             color: theme.colorScheme.primary,
                           ),
@@ -233,7 +237,7 @@ class _RankRow extends StatelessWidget {
                 ),
               ),
               Icon(
-                Icons.chevron_right_rounded,
+                M3EIcons.chevron_right_rounded,
                 size: 19,
                 color: theme.colorScheme.onSurfaceVariant.withValues(
                   alpha: 0.5,
@@ -258,9 +262,10 @@ class HomeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    return M3EIconButton(
+      variant: M3EIconButtonVariant.standard,
       tooltip: tooltip,
-      icon: const Icon(Icons.home_outlined),
+      icon: const Icon(M3EIcons.home_outlined),
       onPressed: () => popToHome(context),
     );
   }
@@ -301,30 +306,36 @@ class SecondaryAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final canPop = Navigator.of(context).canPop();
 
-    return AppBar(
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      automaticallyImplyLeading: false,
-      titleSpacing: 0,
-      leadingWidth: (canPop ? 48 : 0) + (showHome ? 48 : 0) + 4,
-      leading: Row(
-        mainAxisSize: MainAxisSize.min,
+    return M3EAppBar.top(
+      // M3EAppBar 的 leading 槽位只容纳单个 48dp 圆钮；返回 + 回首页两个
+      // 按钮放进 title 槽，避免第二个按钮被裁掉或与标题重叠。
+      title: Row(
+        mainAxisSize: MainAxisSize.max,
         children: [
           if (canPop)
-            IconButton(
+            M3EIconButton(
+              variant: M3EIconButtonVariant.standard,
+              size: M3EIconButtonSize.sm,
               onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(Icons.arrow_back_rounded, size: 22),
+              icon: const Icon(M3EIcons.arrow_back_rounded, size: 22),
               tooltip: '返回',
-              visualDensity: VisualDensity.compact,
             ),
           if (showHome)
-            IconButton(
+            M3EIconButton(
+              variant: M3EIconButtonVariant.standard,
+              size: M3EIconButtonSize.sm,
               onPressed: () => popToHome(context),
-              icon: const Icon(Icons.home_outlined, size: 21),
+              icon: const Icon(M3EIcons.home_outlined, size: 21),
               tooltip: '回到首页',
-              visualDensity: VisualDensity.compact,
             ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
         ],
       ),
+      toolbarHeight: kToolbarHeight,
+      automaticallyImplyLeading: false,
       actions: actions,
     );
   }

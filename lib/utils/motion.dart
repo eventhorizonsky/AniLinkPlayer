@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
 import 'package:flutter/physics.dart';
 
 /// 动效时长与曲线常量。
@@ -214,7 +217,7 @@ class _TapScaleState extends State<TapScale> {
       onExit: (_) => setState(() => _hovered = false),
       child: Material(
         type: MaterialType.transparency,
-        child: InkWell(
+        child: AppTappable(
           onTap: widget.onTap,
           onLongPress: widget.onLongPress,
           onHighlightChanged: (value) {

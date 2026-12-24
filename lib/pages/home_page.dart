@@ -1,8 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../design/app_sheet.dart';
+import '../design/app_snackbar.dart';
 
 import '../app_scope.dart';
 import '../data/auth_manager.dart';
@@ -218,7 +223,7 @@ class _HomePageState extends State<HomePage> {
           children: [
             _buildAppBar(theme),
             Expanded(
-              child: RefreshIndicator(
+              child: M3ERefreshIndicator(
                 onRefresh: _load,
                 child: _loading && _hot == null
                     // 首屏骨架：结构沿用真实首页，数据回来原地填色。
@@ -241,7 +246,7 @@ class _HomePageState extends State<HomePage> {
                             SliverToBoxAdapter(
                               child: SectionHeader(
                                 title: '继续观看',
-                                icon: Icons.history_rounded,
+                                icon: M3EIcons.history_rounded,
                                 onMore: () => unawaited(_openHistory()),
                               ),
                             ),
@@ -266,7 +271,7 @@ class _HomePageState extends State<HomePage> {
                             SliverToBoxAdapter(
                               child: SectionHeader(
                                 title: _hot!.title,
-                                icon: Icons.local_fire_department_rounded,
+                                icon: M3EIcons.local_fire_department_rounded,
                                 subtitle: _hot!.dateFrom == null
                                     ? null
                                     : '${_hot!.dateFrom} ~ ${_hot!.dateTo}',
@@ -274,7 +279,7 @@ class _HomePageState extends State<HomePage> {
                                   _openBoard(
                                     _hot!,
                                     _hot!.title,
-                                    Icons.local_fire_department_rounded,
+                                    M3EIcons.local_fire_department_rounded,
                                   ),
                                 ),
                               ),
@@ -295,12 +300,12 @@ class _HomePageState extends State<HomePage> {
                             SliverToBoxAdapter(
                               child: SectionHeader(
                                 title: _newAnime!.title,
-                                icon: Icons.rocket_launch_rounded,
+                                icon: M3EIcons.rocket_launch_rounded,
                                 onMore: () => unawaited(
                                   _openBoard(
                                     _newAnime!,
                                     _newAnime!.title,
-                                    Icons.rocket_launch_rounded,
+                                    M3EIcons.rocket_launch_rounded,
                                   ),
                                 ),
                               ),
@@ -344,9 +349,10 @@ class _HomePageState extends State<HomePage> {
       child: Row(
         children: [
           const Expanded(child: _SiteTitleButton()),
-          IconButton(
+          M3EIconButton(
+            variant: M3EIconButtonVariant.standard,
             onPressed: () => unawaited(_openDiscover()),
-            icon: const Icon(Icons.search_rounded),
+            icon: const Icon(M3EIcons.search_rounded),
             tooltip: '搜索与发现',
           ),
           _UnreadBellButton(
@@ -386,7 +392,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildOfflineEntry(ThemeData theme, DownloadStore store) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
-      child: InkWell(
+      child: AppTappable(
         borderRadius: BorderRadius.circular(12),
         onTap: () => unawaited(
           Navigator.of(context).push(
@@ -405,7 +411,7 @@ class _HomePageState extends State<HomePage> {
           child: Row(
             children: [
               Icon(
-                Icons.download_for_offline_rounded,
+                M3EIcons.download_for_offline_rounded,
                 size: 19,
                 color: theme.colorScheme.primary,
               ),
@@ -432,7 +438,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               Icon(
-                Icons.chevron_right_rounded,
+                M3EIcons.chevron_right_rounded,
                 size: 18,
                 color: theme.colorScheme.primary,
               ),
@@ -447,8 +453,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _resume(PlayHistoryItem entry) async {
     final videoId = entry.videoId;
     if (videoId == null || videoId.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('这条记录没有可播放的视频')));
+      showAppSnackBar(context, message: '这条记录没有可播放的视频');
       return;
     }
 
@@ -489,7 +494,7 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         children: [
           Icon(
-            Icons.cloud_off_rounded,
+            M3EIcons.cloud_off_rounded,
             size: 56,
             color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
           ),
@@ -508,7 +513,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 16),
-          FilledButton.tonal(
+          M3EButton.tonal(
             onPressed: () => unawaited(_openDiscover()),
             child: const Text('打开发现'),
           ),
@@ -545,7 +550,7 @@ class _SiteTitleButton extends StatelessWidget {
                       ? current!.name
                       : 'AniLink Player');
 
-            return InkWell(
+            return AppTappable(
               borderRadius: BorderRadius.circular(9),
               onTap: () =>
                   unawaited(_showServerMenu(context, current, site.siteName)),
@@ -572,7 +577,7 @@ class _SiteTitleButton extends StatelessWidget {
                         ),
                         const SizedBox(width: 2),
                         Icon(
-                          Icons.expand_more_rounded,
+                          M3EIcons.expand_more_rounded,
                           size: 20,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -641,21 +646,20 @@ class _SiteTitleButton extends StatelessWidget {
                         ),
                       ),
                     ),
-                    TextButton.icon(
+                    M3EButton.icon(
+                      style: M3EButtonStyle.text,
+                      size: M3EButtonSize.xs,
                       onPressed: () {
                         Navigator.of(sheetContext).pop();
                         unawaited(_openServerManage(context));
                       },
-                      icon: const Icon(Icons.settings_rounded, size: 17),
+                      icon: const Icon(M3EIcons.settings_rounded, size: 17),
                       label: const Text('管理服务器'),
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
                     ),
                   ],
                 ),
               ),
-              Divider(height: 1, color: theme.dividerColor),
+              M3EDivider(thickness: 1, color: theme.dividerColor),
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
@@ -704,23 +708,21 @@ class _SiteTitleButton extends StatelessWidget {
             ? siteName
             : (server.name.isEmpty ? server.host : server.name);
 
-        return ListTile(
+        return M3EListItem(
           leading: Icon(
             server.id == current?.id
-                ? Icons.radio_button_checked_rounded
-                : Icons.radio_button_unchecked_rounded,
+                ? M3EIcons.radio_button_checked_rounded
+                : M3EIcons.radio_button_unchecked_rounded,
             color: server.id == current?.id
                 ? theme.colorScheme.primary
                 : theme.colorScheme.onSurfaceVariant,
           ),
-          title: Text(title, style: const TextStyle(fontSize: 14.5)),
-          subtitle: Text(
-            // 副标题：地址 + 服务器备注（如果有且不同于站点名）。
-            server.name.isNotEmpty && server.name != title
-                ? '${server.name} · ${server.displayUrl}'
-                : server.displayUrl,
-            style: const TextStyle(fontSize: 11),
-          ),
+          headline: title,
+          supportingText:
+              // 副标题：地址 + 服务器备注（如果有且不同于站点名）。
+              server.name.isNotEmpty && server.name != title
+              ? '${server.name} · ${server.displayUrl}'
+              : server.displayUrl,
           trailing: server.id == scope.servers.value.defaultServerId
               ? Container(
                   padding: const EdgeInsets.symmetric(
@@ -772,54 +774,22 @@ class _UnreadBellButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return ValueListenableBuilder<int>(
       valueListenable: AppScope.of(context).unread,
       builder: (context, unread, _) {
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            IconButton(
-              onPressed: onTap,
-              icon: Icon(
-                unread > 0
-                    ? Icons.notifications_rounded
-                    : Icons.notifications_none_rounded,
-              ),
-              tooltip: unread > 0 ? '$unread 条未读消息' : '消息中心',
+        return M3EBadge(
+          count: unread > 0 ? unread : null,
+          maxCount: 99,
+          child: M3EIconButton(
+            variant: M3EIconButtonVariant.standard,
+            onPressed: onTap,
+            icon: Icon(
+              unread > 0
+                  ? M3EIcons.notifications_rounded
+                  : M3EIcons.notifications_none_rounded,
             ),
-            if (unread > 0)
-              Positioned(
-                right: 5,
-                top: 5,
-                child: IgnorePointer(
-                  child: Container(
-                    constraints: const BoxConstraints(minWidth: 16),
-                    height: 16,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.error,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: theme.scaffoldBackgroundColor,
-                        width: 1.4,
-                      ),
-                    ),
-                    child: Text(
-                      unread > 99 ? '99+' : '$unread',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        height: 1,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onError,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
+            tooltip: unread > 0 ? '$unread 条未读消息' : '消息中心',
+          ),
         );
       },
     );
@@ -873,10 +843,17 @@ class _ContinueCard extends StatelessWidget {
                     ),
                     Align(
                       alignment: Alignment.bottomCenter,
-                      child: LinearProgressIndicator(
-                        value: entry.ratio,
-                        minHeight: 3,
-                        backgroundColor: Colors.black.withValues(alpha: 0.35),
+                      // 静态直线进度条：不用 M3E / Material 的扭动或
+                      // 无限循环动画，进度只随观看记录变化。
+                      child: Container(
+                        height: 3,
+                        color: Colors.black.withValues(alpha: 0.35),
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: entry.ratio,
+                          heightFactor: 1,
+                          child: ColoredBox(color: theme.colorScheme.primary),
+                        ),
                       ),
                     ),
                   ],

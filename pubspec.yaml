@@ -27,6 +27,8 @@ dependencies:
   # 仅用于导航栏的玻璃材质；固定到已验证的版本，避免 dev 版本漂移。
   liquid_glass_renderer: 1.0.0-dev.3
   flutter_markdown_plus: ^1.1.0
+  material_ui: ^1.14.0
+  material_3_expressive: ^1.2.4
 
 dev_dependencies:
   flutter_test:

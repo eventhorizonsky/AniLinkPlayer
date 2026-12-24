@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../design/app_sheet.dart';
 
@@ -132,7 +136,7 @@ class _SendDanmakuSheetState extends State<SendDanmakuSheet> {
             Row(
               children: [
                 Icon(
-                  Icons.chat_bubble_outline_rounded,
+                  M3EIcons.chat_bubble_outline_rounded,
                   size: 18,
                   color: theme.colorScheme.primary,
                 ),
@@ -153,7 +157,7 @@ class _SendDanmakuSheetState extends State<SendDanmakuSheet> {
               ],
             ),
             const SizedBox(height: 10),
-            TextField(
+            M3ETextField(
               controller: _controller,
               focusNode: _focusNode,
               maxLength: widget.maxLength,
@@ -162,21 +166,9 @@ class _SendDanmakuSheetState extends State<SendDanmakuSheet> {
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => _submit(),
               onChanged: (_) => setState(() => _error = null),
-              decoration: InputDecoration(
-                hintText: '发一条友善的弹幕吧',
-                errorText: _error,
-                counterText: '',
-                filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.05),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-              ),
+              placeholder: '发一条友善的弹幕吧',
+              errorText: _error,
+              showCounter: false,
             ),
             const SizedBox(height: 10),
             // 颜色选择。
@@ -193,7 +185,7 @@ class _SendDanmakuSheetState extends State<SendDanmakuSheet> {
                     button: true,
                     selected: selected,
                     label: '弹幕颜色 ${index + 1}',
-                    child: InkWell(
+                    child: AppTappable(
                       customBorder: const CircleBorder(),
                       onTap: () => setState(() => _color = color),
                       child: SizedBox(
@@ -228,20 +220,24 @@ class _SendDanmakuSheetState extends State<SendDanmakuSheet> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 for (final mode in DanmakuSendMode.values)
-                  ChoiceChip(
-                    label: Text(mode.label),
+                  M3EChip(
+                    type: M3EChipType.filter,
+                    label: mode.label,
                     selected: _mode == mode,
-                    onSelected: (_) => setState(() => _mode = mode),
+                    onPressed: () => setState(() => _mode = mode),
                   ),
-                FilledButton.icon(
+                M3EButton.icon(
                   onPressed: _sending ? null : _submit,
                   icon: _sending
                       ? const SizedBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: M3EProgressIndicator.circular(
+                            size: 14,
+                            strokeWidth: 2,
+                          ),
                         )
-                      : const Icon(Icons.send_rounded, size: 17),
+                      : const Icon(M3EIcons.send_rounded, size: 17),
                   label: Text(_sending ? '发送中' : '发送'),
                 ),
               ],

@@ -1,6 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../design/design_tokens.dart';
 import '../../models/trending.dart';
@@ -271,7 +275,7 @@ class _HeroSlide extends StatelessWidget {
                         children: [
                           if (item.rating != null) ...[
                             const Icon(
-                              Icons.star_rounded,
+                              M3EIcons.star_rounded,
                               size: 13,
                               color: Color(0xFFFBBF24),
                             ),
@@ -405,7 +409,7 @@ class SectionHeader extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       );
       final arrow = Icon(
-        Icons.chevron_right_rounded,
+        M3EIcons.chevron_right_rounded,
         size: 22,
         color: scheme.onSurfaceVariant,
       );
@@ -416,7 +420,7 @@ class SectionHeader extends StatelessWidget {
           child: Align(alignment: Alignment.centerLeft, child: text),
         );
       }
-      return InkWell(
+      return AppTappable(
         onTap: onMore,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
@@ -444,7 +448,7 @@ class SectionHeader extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: Icon(
-              icon ?? Icons.widgets_rounded,
+              icon ?? M3EIcons.widgets_rounded,
               size: 16,
               color: scheme.onPrimaryContainer,
             ),
@@ -479,13 +483,13 @@ class SectionHeader extends StatelessWidget {
               color: scheme.secondaryContainer,
               shape: const CircleBorder(),
               clipBehavior: Clip.antiAlias,
-              child: InkWell(
+              child: AppTappable(
                 onTap: onMore,
                 child: SizedBox(
                   width: 32,
                   height: 32,
                   child: Icon(
-                    Icons.chevron_right_rounded,
+                    M3EIcons.chevron_right_rounded,
                     size: 20,
                     color: scheme.onSecondaryContainer,
                   ),
@@ -654,7 +658,7 @@ class _PosterCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
-                              Icons.star_rounded,
+                              M3EIcons.star_rounded,
                               size: 11,
                               color: Color(0xFFFBBF24),
                             ),

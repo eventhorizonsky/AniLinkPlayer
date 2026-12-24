@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../design/app_sheet.dart';
 
@@ -152,11 +153,14 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
                 ),
               ),
               if (widget.onApply != null)
-                TextButton(onPressed: widget.onApply, child: const Text('完成')),
+                M3EButton.text(
+                  onPressed: widget.onApply,
+                  child: const Text('完成'),
+                ),
             ],
           ),
         ),
-        Divider(height: 1, color: theme.dividerColor),
+        M3EDivider(color: theme.dividerColor),
 
         Expanded(
           child: ListView(
@@ -166,7 +170,7 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
               _section(theme, '手势'),
               _switchTile(
                 theme,
-                icon: Icons.swipe_rounded,
+                icon: M3EIcons.swipe_rounded,
                 title: '横向滑动调整进度',
                 subtitle: '整屏宽度 ≈ 全片时长',
                 value: s.horizontalSwipeSeek,
@@ -175,7 +179,7 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
               ),
               _switchTile(
                 theme,
-                icon: Icons.pan_tool_rounded,
+                icon: M3EIcons.pan_tool_rounded,
                 title: '左侧上下拖动调亮度',
                 value: s.leftSwipeBrightness,
                 onChanged: (v) =>
@@ -183,7 +187,7 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
               ),
               _switchTile(
                 theme,
-                icon: Icons.volume_up_rounded,
+                icon: M3EIcons.volume_up_rounded,
                 title: '右侧上下拖动调音量',
                 value: s.rightSwipeVolume,
                 onChanged: (v) =>
@@ -191,7 +195,7 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
               ),
               _switchTile(
                 theme,
-                icon: Icons.speed_rounded,
+                icon: M3EIcons.speed_rounded,
                 title: '长按加速',
                 subtitle: '松手恢复原速',
                 value: s.longPressFastForward,
@@ -284,7 +288,7 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
               ),
               _switchTile(
                 theme,
-                icon: Icons.grain_rounded,
+                icon: M3EIcons.grain_rounded,
                 title: '消除色带（deband）',
                 subtitle: '渐变区域色带明显时开启，吃 GPU',
                 value: s.deband.enabled,
@@ -305,7 +309,7 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
               ),
               _switchTile(
                 theme,
-                icon: Icons.format_color_fill_rounded,
+                icon: M3EIcons.format_color_fill_rounded,
                 title: 'Use YUV420',
                 subtitle: '修个别编码黑屏，略降画质',
                 value: s.useYuv420,
@@ -316,7 +320,7 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
               _section(theme, '字幕'),
               _switchTile(
                 theme,
-                icon: Icons.subtitles_rounded,
+                icon: M3EIcons.subtitles_rounded,
                 title: '用 libass 渲染 ASS',
                 subtitle: '还原原片样式（字体/位置/特效），关闭则纯文本渲染',
                 value: s.useLibass,
@@ -336,29 +340,16 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
               ),
               // 字体族与高级设置页共用同一个选择器（同一个设置字段），
               // 避免「两处设置不一致」再次出现。
-              ListTile(
-                dense: true,
+              M3EListItem(
                 leading: Icon(
-                  Icons.font_download_rounded,
+                  M3EIcons.font_download_rounded,
                   size: 21,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
-                title: Text(
-                  '字幕字体',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                subtitle: Text(
-                  s.subtitleFontFamily.trim().isEmpty
-                      ? '系统默认（自动）'
-                      : s.subtitleFontFamily,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
+                headline: '字幕字体',
+                supportingText: s.subtitleFontFamily.trim().isEmpty
+                    ? '系统默认（自动）'
+                    : s.subtitleFontFamily,
                 onTap: () => unawaited(
                   pickSubtitleFontFamily(
                     context,
@@ -394,25 +385,16 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
               // ---------- 高级 ----------
               if (widget.onOpenPlayerSettings != null) ...[
                 _section(theme, '高级'),
-                ListTile(
+                M3EListItem(
                   leading: Icon(
-                    Icons.tune_rounded,
+                    M3EIcons.tune_rounded,
                     size: 21,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  title: const Text(
-                    '更多播放器设置',
-                    style: TextStyle(fontSize: 14.5),
-                  ),
-                  subtitle: Text(
-                    '缓存 · 跳过片头 · 多版本 · 音频',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                  headline: '更多播放器设置',
+                  supportingText: '缓存 · 跳过片头 · 多版本 · 音频',
                   trailing: Icon(
-                    Icons.chevron_right_rounded,
+                    M3EIcons.chevron_right_rounded,
                     size: 20,
                     color: theme.colorScheme.onSurfaceVariant.withValues(
                       alpha: 0.6,
@@ -451,27 +433,11 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
-    return SwitchListTile(
-      value: value,
-      onChanged: onChanged,
-      secondary: Icon(
-        icon,
-        size: 21,
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
-      title: Text(title, style: const TextStyle(fontSize: 14)),
-      subtitle: subtitle == null
-          ? null
-          : Text(
-              subtitle,
-              style: TextStyle(
-                fontSize: 11,
-                height: 1.3,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-      dense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+    return M3EListItem(
+      leading: Icon(icon, size: 21, color: theme.colorScheme.onSurfaceVariant),
+      headline: title,
+      supportingText: subtitle,
+      trailing: M3ESwitch(value: value, onChanged: onChanged),
     );
   }
 
@@ -505,18 +471,13 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
               ),
             ],
           ),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 2.5,
-              overlayShape: SliderComponentShape.noOverlay,
-            ),
-            child: Slider(
-              value: value.clamp(min, max),
-              min: min,
-              max: max,
-              divisions: divisions,
-              onChanged: onChanged,
-            ),
+          M3ESlider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            divisions: divisions,
+            onChanged: onChanged,
+            size: M3ESliderSize.s,
           ),
         ],
       ),
@@ -531,10 +492,8 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
     required String Function(T) labelOf,
     required ValueChanged<T> onChanged,
   }) {
-    return ListTile(
-      dense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-      title: Text(title, style: const TextStyle(fontSize: 13.5)),
+    return M3EListItem(
+      headline: title,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -546,7 +505,7 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
             ),
           ),
           Icon(
-            Icons.chevron_right_rounded,
+            M3EIcons.chevron_right_rounded,
             size: 20,
             color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
           ),
@@ -573,16 +532,16 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
                 for (final option in options)
                   // 不用 RadioListTile：它的 groupValue/onChanged 在
                   // Flutter 3.32 后已废弃（改由 RadioGroup 管理）。
-                  ListTile(
+                  M3EListItem(
                     leading: Icon(
                       option == value
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_unchecked_rounded,
+                          ? M3EIcons.radio_button_checked_rounded
+                          : M3EIcons.radio_button_unchecked_rounded,
                       color: option == value
                           ? theme.colorScheme.primary
                           : theme.colorScheme.onSurfaceVariant,
                     ),
-                    title: Text(labelOf(option)),
+                    headline: labelOf(option),
                     onTap: () => Navigator.of(sheetContext).pop(option),
                   ),
                 const SizedBox(height: 8),

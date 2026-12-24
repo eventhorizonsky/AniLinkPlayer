@@ -1,10 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../design/app_dialog.dart';
 import '../design/app_menu.dart';
+import '../design/app_snackbar.dart';
+import '../design/design_tokens.dart';
 import '../data/server_profile.dart';
 import '../data/server_store.dart';
 import '../data/site_name_resolver.dart';
@@ -79,7 +82,7 @@ class _ServerListPageState extends State<ServerListPage> {
             body: state.isEmpty
                 ? _buildEmpty(theme)
                 : _buildList(state.servers, state.defaultServerId),
-            floatingActionButton: state.isEmpty ? null : _buildFab(theme),
+            floatingActionButton: state.isEmpty ? null : _buildFab(),
           );
         }
 
@@ -103,31 +106,34 @@ class _ServerListPageState extends State<ServerListPage> {
           ],
         );
 
-        final fab = _tab == 0 && !state.isEmpty ? _buildFab(theme) : null;
+        final fab = _tab == 0 && !state.isEmpty ? _buildFab() : null;
+        final isGlass = AppDesign.of(context).isGlass;
 
         if (!shouldUseNavigationRail(context)) {
           return Scaffold(
             appBar: appBar,
             body: body,
             floatingActionButton: fab,
-            bottomNavigationBar: NavigationBar(
+            bottomNavigationBar: M3ENavigationBar(
               selectedIndex: _tab,
               onDestinationSelected: (value) => setState(() => _tab = value),
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              labelBehavior: M3ENavBarLabelBehavior.alwaysShow,
+              backgroundColor: isGlass ? Colors.transparent : null,
+              indicatorColor: isGlass ? Colors.transparent : null,
               destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.dns_outlined),
-                  selectedIcon: Icon(Icons.dns_rounded),
+                M3ENavigationBarDestination(
+                  icon: Icon(M3EIcons.dns_outlined),
+                  selectedIcon: Icon(M3EIcons.dns_rounded),
                   label: '服务器',
                 ),
-                NavigationDestination(
-                  icon: Icon(Icons.download_for_offline_outlined),
-                  selectedIcon: Icon(Icons.download_for_offline_rounded),
+                M3ENavigationBarDestination(
+                  icon: Icon(M3EIcons.download_for_offline_outlined),
+                  selectedIcon: Icon(M3EIcons.download_for_offline_rounded),
                   label: '下载',
                 ),
-                NavigationDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  selectedIcon: Icon(Icons.settings_rounded),
+                M3ENavigationBarDestination(
+                  icon: Icon(M3EIcons.settings_outlined),
+                  selectedIcon: Icon(M3EIcons.settings_rounded),
                   label: '设置',
                 ),
               ],
@@ -145,40 +151,40 @@ class _ServerListPageState extends State<ServerListPage> {
           floatingActionButton: fab,
           body: Row(
             children: [
-              NavigationRail(
+              // 两种风格共用 M3ENavigationRail；玻璃风格只通过主题的
+              // 透明底色透出玻璃，不再使用 Material 的 NavigationRail。
+              M3ENavigationRail(
+                type: extended
+                    ? M3ENavigationRailType.alwaysExpand
+                    : M3ENavigationRailType.alwaysCollapse,
+                alignment: M3ENavigationRailAlignment.center,
+                labelBehavior: extended
+                    ? M3ENavigationRailLabelBehavior.alwaysShow
+                    : M3ENavigationRailLabelBehavior.onlySelected,
+                showDivider: false,
                 selectedIndex: _tab,
                 onDestinationSelected: (value) => setState(() => _tab = value),
-                extended: extended,
-                minWidth: extended ? null : 88,
-                labelType: extended
-                    ? NavigationRailLabelType.none
-                    : NavigationRailLabelType.selected,
-                // 配色走 `navigationRailTheme`（容器 surface、指示器
-                // secondaryContainer），不在这里覆盖。
-                //
-                // **没有 leading**：以前这里挂了一个 home 图标当「进媒体库」
-                // 快捷方式，但导航栏里混一个动作项会让「选中的是哪一页」
-                // 变得含混（它永远不亮）。进媒体库就是点服务器卡片，
-                // 一个动作不需要占导航位。
-                groupAlignment: -0.6,
-                destinations: const [
-                  NavigationRailDestination(
-                    icon: Icon(Icons.dns_outlined),
-                    selectedIcon: Icon(Icons.dns_rounded),
-                    label: Text('服务器'),
-                    padding: EdgeInsets.symmetric(vertical: 4),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.download_for_offline_outlined),
-                    selectedIcon: Icon(Icons.download_for_offline_rounded),
-                    label: Text('下载'),
-                    padding: EdgeInsets.symmetric(vertical: 4),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings_rounded),
-                    label: Text('设置'),
-                    padding: EdgeInsets.symmetric(vertical: 4),
+                sections: const [
+                  M3ENavigationRailSection(
+                    destinations: [
+                      M3ENavigationRailDestination(
+                        icon: Icon(M3EIcons.dns_outlined),
+                        selectedIcon: Icon(M3EIcons.dns_rounded),
+                        label: '服务器',
+                      ),
+                      M3ENavigationRailDestination(
+                        icon: Icon(M3EIcons.download_for_offline_outlined),
+                        selectedIcon: Icon(
+                          M3EIcons.download_for_offline_rounded,
+                        ),
+                        label: '下载',
+                      ),
+                      M3ENavigationRailDestination(
+                        icon: Icon(M3EIcons.settings_outlined),
+                        selectedIcon: Icon(M3EIcons.settings_rounded),
+                        label: '设置',
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -192,13 +198,14 @@ class _ServerListPageState extends State<ServerListPage> {
   }
 
   PreferredSizeWidget _buildAppBar(ServerState state) {
-    return AppBar(
-      title: const Text('服务器'),
+    return M3EAppBar.top(
+      titleText: '服务器',
       actions: [
         if (state.servers.isNotEmpty)
-          TextButton.icon(
+          M3EButton.icon(
+            style: M3EButtonStyle.text,
             onPressed: () => _edit(),
-            icon: const Icon(Icons.add_rounded, size: 18),
+            icon: const Icon(M3EIcons.add_rounded, size: 18),
             label: const Text('添加'),
           ),
         const SizedBox(width: 4),
@@ -210,7 +217,7 @@ class _ServerListPageState extends State<ServerListPage> {
   ///
   /// ## 为什么颜色要显式指定
   ///
-  /// M3 的 `FloatingActionButton` 默认取 `primaryContainer` 当底色、
+  /// M3E 的 `M3EFab` 默认取 `primaryContainer` 当底色、
   /// `onPrimaryContainer` 当前景。而本项目的 `primaryContainer` 是
   /// `accent.withValues(alpha: 0.20)`——一个**半透明**的主题色。
   /// 它压在米白背景上，混出来是一块灰褐色，配上纯橙色的加号，
@@ -218,14 +225,15 @@ class _ServerListPageState extends State<ServerListPage> {
   ///
   /// 这个按钮是整页唯一的主动作，用 `primary` 实心底 + `onPrimary`
   /// 图标，与顶部「添加」文字按钮、卡片图标保持同一套强调色。
-  Widget _buildFab(ThemeData theme) {
-    return FloatingActionButton(
+  Widget _buildFab() {
+    return M3EFab(
       onPressed: () => _edit(),
       tooltip: '添加服务器',
-      backgroundColor: theme.colorScheme.primary,
-      foregroundColor: theme.colorScheme.onPrimary,
+      // 整页唯一的主动作：用 primary 实心底 + onPrimary 图标。
+      color: M3EFabColor.primaryFilled,
+      size: M3EFabSize.regular,
       elevation: 2,
-      child: const Icon(Icons.add_rounded),
+      icon: const Icon(M3EIcons.add_rounded),
     );
   }
 
@@ -247,14 +255,14 @@ class _ServerListPageState extends State<ServerListPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.inbox_rounded,
+                M3EIcons.inbox_rounded,
                 size: 86,
                 color: theme.colorScheme.onSurfaceVariant.withValues(
                   alpha: 0.5,
                 ),
               ),
               const SizedBox(height: 22),
-              FilledButton(
+              M3EButton.filled(
                 onPressed: () => _edit(),
                 child: const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
@@ -263,10 +271,11 @@ class _ServerListPageState extends State<ServerListPage> {
               ),
               if (hasCache) ...[
                 const SizedBox(height: 8),
-                TextButton.icon(
+                M3EButton.icon(
+                  style: M3EButtonStyle.text,
                   onPressed: () => setState(() => _tab = 1),
                   icon: const Icon(
-                    Icons.download_for_offline_rounded,
+                    M3EIcons.download_for_offline_rounded,
                     size: 18,
                   ),
                   label: const Text('已下载的内容可以直接播放'),
@@ -314,139 +323,136 @@ class _ServerListPageState extends State<ServerListPage> {
     required bool isDefault,
     String? siteName,
   }) {
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => unawaited(_enter(server)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  server.useHttps ? Icons.lock_rounded : Icons.dns_rounded,
-                  size: 21,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+    return M3ECard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+      borderRadius: BorderRadius.circular(16),
+      onPressed: () => unawaited(_enter(server)),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              server.useHttps ? M3EIcons.lock_rounded : M3EIcons.dns_rounded,
+              size: 21,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            // 主标题用**站点名**而不是地址：地址在下一行
-                            // 已经展示了，把 IP 顶到主标题上等于让用户
-                            // 去认一串数字。站点名取不到时才退回服务器名。
-                            siteName ?? _fallbackName(server),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                    Flexible(
+                      child: Text(
+                        // 主标题用**站点名**而不是地址：地址在下一行
+                        // 已经展示了，把 IP 顶到主标题上等于让用户
+                        // 去认一串数字。站点名取不到时才退回服务器名。
+                        siteName ?? _fallbackName(server),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
                         ),
-                        if (isDefault) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primary.withValues(
-                                alpha: 0.18,
-                              ),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              '默认',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: theme.colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      // 副标题：服务器备注（如果与站点名不同）+ 地址。
-                      server.name.isNotEmpty && server.name != siteName
-                          ? '${server.name} · ${server.displayUrl}'
-                          : server.displayUrl,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    if (server.username.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        '账号 ${server.username}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.8,
+                    if (isDefault) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary.withValues(
+                            alpha: 0.18,
+                          ),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '默认',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.primary,
                           ),
                         ),
                       ),
                     ],
                   ],
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.more_vert_rounded, size: 20),
-                onPressed: () async {
-                  final picked = await showAppMenuAt<String>(
-                    context: context,
-                    anchorContext: context,
-                    items: [
-                      const AppMenuItem(
-                        value: 'enter',
-                        label: '进入媒体库',
-                        icon: Icons.video_library_outlined,
+                const SizedBox(height: 2),
+                Text(
+                  // 副标题：服务器备注（如果与站点名不同）+ 地址。
+                  server.name.isNotEmpty && server.name != siteName
+                      ? '${server.name} · ${server.displayUrl}'
+                      : server.displayUrl,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (server.username.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '账号 ${server.username}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.8,
                       ),
-                      const AppMenuItem(
-                        value: 'edit',
-                        label: '编辑',
-                        icon: Icons.edit_outlined,
-                      ),
-                      if (!isDefault)
-                        const AppMenuItem(
-                          value: 'default',
-                          label: '设为默认',
-                          icon: Icons.star_outline_rounded,
-                        ),
-                      const AppMenuItem(
-                        value: 'delete',
-                        label: '删除',
-                        icon: Icons.delete_outline_rounded,
-                        destructive: true,
-                      ),
-                    ],
-                  );
-                  if (picked != null) await _onMenu(picked, server);
-                },
-              ),
-            ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-        ),
+          M3EIconButton(
+            variant: M3EIconButtonVariant.standard,
+            icon: const Icon(M3EIcons.more_vert_rounded, size: 20),
+            onPressed: () async {
+              final picked = await showAppMenuAt<String>(
+                context: context,
+                anchorContext: context,
+                items: [
+                  const AppMenuItem(
+                    value: 'enter',
+                    label: '进入媒体库',
+                    icon: M3EIcons.video_library_outlined,
+                  ),
+                  const AppMenuItem(
+                    value: 'edit',
+                    label: '编辑',
+                    icon: M3EIcons.edit_outlined,
+                  ),
+                  if (!isDefault)
+                    const AppMenuItem(
+                      value: 'default',
+                      label: '设为默认',
+                      icon: M3EIcons.star_outline_rounded,
+                    ),
+                  const AppMenuItem(
+                    value: 'delete',
+                    label: '删除',
+                    icon: M3EIcons.delete_outline_rounded,
+                    destructive: true,
+                  ),
+                ],
+              );
+              if (picked != null) await _onMenu(picked, server);
+            },
+          ),
+        ],
       ),
     );
   }
@@ -548,9 +554,7 @@ class _ServerListPageState extends State<ServerListPage> {
 
   void _toast(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppSnackBar(context, message: message);
   }
 
   Future<void> _enter(ServerProfile server) async {

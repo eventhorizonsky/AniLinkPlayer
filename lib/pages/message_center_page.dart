@@ -1,9 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../app_scope.dart';
 import '../design/app_dialog.dart';
+import '../design/app_snackbar.dart';
 import '../design/app_surface.dart';
 import '../models/anime_item.dart';
 import '../models/paged.dart';
@@ -174,8 +176,7 @@ class _MessageCenterPageState extends State<MessageCenterPage> {
     }
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('这条通知没有关联的番剧')));
+    showAppSnackBar(context, message: '这条通知没有关联的番剧');
   }
 
   /// 从消息内容里抠出集名：`《番名》更新了新剧集：第9话 xxx`。
@@ -209,8 +210,7 @@ class _MessageCenterPageState extends State<MessageCenterPage> {
     if (_markingAll) return;
     final scope = AppScope.of(context);
     if (!scope.auth.value.isLoggedIn) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('请先登录')));
+      showAppSnackBar(context, message: '请先登录');
       return;
     }
 
@@ -227,12 +227,10 @@ class _MessageCenterPageState extends State<MessageCenterPage> {
     setState(() => _markingAll = false);
 
     if (!ok) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('操作失败，请稍后重试')));
+      showAppSnackBar(context, message: '操作失败，请稍后重试');
       return;
     }
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('已全部标为已读')));
+    showAppSnackBar(context, message: '已全部标为已读');
     unawaited(_reload());
   }
 
@@ -245,14 +243,10 @@ class _MessageCenterPageState extends State<MessageCenterPage> {
           if (_markingAll)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 14),
-              child: SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 1.9),
-              ),
+              child: M3EProgressIndicator.circular(strokeWidth: 1.9, size: 16),
             )
           else
-            TextButton(
+            M3EButton.text(
               onPressed: () => unawaited(_markAllRead()),
               child: const Text('全部已读', style: TextStyle(fontSize: 13)),
             ),
@@ -271,7 +265,7 @@ class _MessageCenterPageState extends State<MessageCenterPage> {
                     thumbHeight: 6,
                     padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
                   )
-                : RefreshIndicator(onRefresh: _reload, child: _buildList()),
+                : M3ERefreshIndicator(onRefresh: _reload, child: _buildList()),
           ),
         ],
       ),
@@ -294,11 +288,11 @@ class _MessageCenterPageState extends State<MessageCenterPage> {
             for (final (value, label) in filters)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  label: Text(label),
+                child: M3EChip(
+                  type: M3EChipType.filter,
+                  label: label,
                   selected: _filter == value,
-                  showCheckmark: false,
-                  onSelected: (_) => _applyFilter(value),
+                  onPressed: () => _applyFilter(value),
                 ),
               ),
           ],
@@ -319,7 +313,7 @@ class _MessageCenterPageState extends State<MessageCenterPage> {
           SliverFillRemaining(
             hasScrollBody: false,
             child: EmptyBlock(
-              icon: Icons.cloud_off_rounded,
+              icon: M3EIcons.cloud_off_rounded,
               title: '加载消息失败',
               hint: error,
               isError: true,
@@ -330,7 +324,7 @@ class _MessageCenterPageState extends State<MessageCenterPage> {
           const SliverFillRemaining(
             hasScrollBody: false,
             child: EmptyBlock(
-              icon: Icons.notifications_none_rounded,
+              icon: M3EIcons.notifications_none_rounded,
               title: '暂无消息',
               hint: '追番有新剧集时会在这里提醒',
             ),
@@ -437,8 +431,8 @@ class _MessageCard extends StatelessWidget {
                 children: [
                   Icon(
                     message.isEpisodeUpdate
-                        ? Icons.play_circle_outline_rounded
-                        : Icons.arrow_forward_rounded,
+                        ? M3EIcons.play_circle_outline_rounded
+                        : M3EIcons.arrow_forward_rounded,
                     size: 13,
                     color: theme.colorScheme.primary,
                   ),

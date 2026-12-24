@@ -1,6 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
@@ -69,13 +73,13 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
             _buildModeDropdown(store, settings),
 
             const SizedBox(height: 20),
-            Divider(color: theme.dividerColor),
+            M3EDivider(color: theme.dividerColor),
             const SizedBox(height: 4),
 
             _switchTile(
               store,
               settings,
-              icon: Icons.palette_rounded,
+              icon: M3EIcons.palette_rounded,
               title: '动态色彩',
               subtitle: SystemChannel.supportsDynamicColor
                   ? '使用系统壁纸强调色（Android 12+）'
@@ -87,7 +91,7 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
             _switchTile(
               store,
               settings,
-              icon: Icons.contrast_rounded,
+              icon: M3EIcons.contrast_rounded,
               title: 'AMOLED 纯黑背景',
               subtitle: '深色模式使用纯黑背景，省电但不等于系统高对比度模式',
               value: settings.highContrastDark,
@@ -96,7 +100,7 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
             _switchTile(
               store,
               settings,
-              icon: Icons.auto_awesome_rounded,
+              icon: M3EIcons.auto_awesome_rounded,
               title: '条目详情页使用动态主题',
               subtitle: '根据封面生成强调色，标题与按钮跟随番剧配色',
               value: settings.detailDynamicTheme,
@@ -106,7 +110,7 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
             _switchTile(
               store,
               settings,
-              icon: Icons.gradient_rounded,
+              icon: M3EIcons.gradient_rounded,
               title: '条目详情页动态渐变背景',
               subtitle: '根据封面生成动态渐变背景。开启后可能导致设备发热和耗电增加',
               value: settings.detailDynamicGradient,
@@ -205,33 +209,35 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
   }
 
   Widget _buildModeDropdown(SettingsStore store, AppSettings settings) {
-    return DropdownMenu<AppThemeMode>(
-      // 用 key 强制重建：DropdownMenu 自己缓存选中项，store 更新后
-      // 不重建会显示旧的标签。
+    return M3EDropdownMenu<AppThemeMode>(
+      // 用 key 强制重建：M3EDropdownMenu 自己缓存选中项，store 更新后
+      // 不重建可能显示旧的标签。
       key: ValueKey(settings.themeMode),
-      initialSelection: settings.themeMode,
-      expandedInsets: EdgeInsets.zero,
-      label: const Text('浅色 / 深色 / 跟随系统'),
-      leadingIcon: Icon(_modeIcon(settings.themeMode), size: 20),
-      dropdownMenuEntries: [
+      singleSelect: true,
+      items: [
         for (final mode in AppThemeMode.values)
-          DropdownMenuEntry<AppThemeMode>(
-            value: mode,
+          M3EDropdownItem(
             label: mode.label,
-            leadingIcon: Icon(_modeIcon(mode), size: 18),
+            value: mode,
+            selected: mode == settings.themeMode,
           ),
       ],
-      onSelected: (mode) {
-        if (mode == null) return;
+      fieldStyle: M3EDropdownFieldStyle(
+        hintText: '浅色 / 深色 / 跟随系统',
+        prefixIcon: Icon(_modeIcon(settings.themeMode), size: 20),
+      ),
+      onSelectionChanged: (items) {
+        if (items.isEmpty) return;
+        final mode = items.first.value;
         unawaited(store.update(settings.copyWith(themeMode: mode)));
       },
     );
   }
 
   static IconData _modeIcon(AppThemeMode mode) => switch (mode) {
-    AppThemeMode.light => Icons.light_mode_rounded,
-    AppThemeMode.dark => Icons.dark_mode_rounded,
-    AppThemeMode.system => Icons.brightness_auto_rounded,
+    AppThemeMode.light => M3EIcons.light_mode_rounded,
+    AppThemeMode.dark => M3EIcons.dark_mode_rounded,
+    AppThemeMode.system => M3EIcons.brightness_auto_rounded,
   };
 
   // ---- 主题色：一排缩微界面预览卡 ----
@@ -274,40 +280,56 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
   }) {
     final theme = Theme.of(context);
 
-    return SwitchListTile(
-      value: value,
-      // 设备不支持时禁用而不是隐藏：隐藏会让用户以为「这个 App 没这功能」，
-      // 禁用 + 说明原因才是诚实的做法。
-      onChanged: enabled
-          ? (next) => unawaited(store.update(onChanged(next)))
-          : null,
-      contentPadding: EdgeInsets.zero,
-      secondary: Icon(
-        icon,
-        size: 21,
-        color: enabled
-            ? theme.colorScheme.onSurfaceVariant
-            : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontSize: 14.5,
-          color: enabled ? null : theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 2),
-        child: Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: 11.5,
-            height: 1.4,
-            color: theme.colorScheme.onSurfaceVariant.withValues(
-              alpha: enabled ? 1 : 0.6,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(
+            icon,
+            size: 21,
+            color: enabled
+                ? theme.colorScheme.onSurfaceVariant
+                : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    color: enabled ? null : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: enabled ? 1 : 0.6,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
+          const SizedBox(width: 12),
+          M3ESwitch(
+            value: value,
+            // 设备不支持时禁用而不是隐藏：隐藏会让用户以为「这个 App 没这功能」，
+            // 禁用 + 说明原因才是诚实的做法。
+            onChanged: enabled
+                ? (next) => unawaited(store.update(onChanged(next)))
+                : null,
+          ),
+        ],
       ),
     );
   }
@@ -377,7 +399,7 @@ class _AccentPreviewCard extends StatelessWidget {
                 children: [
                   if (selected) ...[
                     Icon(
-                      Icons.check_circle_rounded,
+                      M3EIcons.check_circle_rounded,
                       size: 13,
                       color: theme.colorScheme.primary,
                     ),
@@ -438,7 +460,7 @@ class _StylePreviewCard extends StatelessWidget {
       button: true,
       selected: selected,
       label: style.label,
-      child: InkWell(
+      child: AppTappable(
         onTap: onTap,
         borderRadius: BorderRadius.circular(radius),
         child: Padding(
@@ -506,7 +528,7 @@ class _StylePreviewCard extends StatelessWidget {
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(
-                                  Icons.check_rounded,
+                                  M3EIcons.check_rounded,
                                   size: 14,
                                   color: scheme.onPrimary,
                                 ),

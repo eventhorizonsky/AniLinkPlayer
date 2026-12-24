@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../design/app_sheet.dart';
 
@@ -119,15 +120,16 @@ class SideSheetShell extends StatelessWidget {
                   ),
                   ?trailing,
                   if (onClose != null)
-                    IconButton(
+                    M3EIconButton(
+                      variant: M3EIconButtonVariant.standard,
                       onPressed: onClose,
-                      icon: const Icon(Icons.close_rounded, size: 20),
+                      icon: const Icon(M3EIcons.close_rounded, size: 20),
                       tooltip: '关闭',
                     ),
                 ],
               ),
             ),
-            Divider(height: 1, color: theme.dividerColor),
+            M3EDivider(color: theme.dividerColor),
             Expanded(child: child),
           ],
         ),

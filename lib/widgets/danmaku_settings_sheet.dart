@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../design/app_sheet.dart';
 
@@ -89,66 +90,57 @@ class _DanmakuSettingsSheetState extends State<DanmakuSettingsSheet> {
     final s = _draft;
 
     final items = <Widget>[
-      SwitchListTile(
-        value: s.enabled,
-        onChanged: (v) => _mutate(s.copyWith(enabled: v)),
-        secondary: Icon(
-          s.enabled ? Icons.subtitles_rounded : Icons.subtitles_off_rounded,
+      M3EListItem(
+        headline: '显示弹幕',
+        leading: Icon(
+          s.enabled
+              ? M3EIcons.subtitles_rounded
+              : M3EIcons.subtitles_off_rounded,
           size: 21,
           color: theme.colorScheme.onSurfaceVariant,
         ),
-        title: const Text('显示弹幕', style: TextStyle(fontSize: 14)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+        trailing: M3ESwitch(
+          value: s.enabled,
+          onChanged: (v) => _mutate(s.copyWith(enabled: v)),
+        ),
       ),
       _section(theme, '显示内容'),
-      SwitchListTile(
-        value: s.showScroll,
-        onChanged: (v) => _mutate(s.copyWith(showScroll: v)),
-        title: const Text('滚动弹幕', style: TextStyle(fontSize: 14)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-        dense: true,
-      ),
-      SwitchListTile(
-        value: s.showTop,
-        onChanged: (v) => _mutate(s.copyWith(showTop: v)),
-        title: const Text('顶部弹幕', style: TextStyle(fontSize: 14)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-        dense: true,
-      ),
-      SwitchListTile(
-        value: s.showBottom,
-        onChanged: (v) => _mutate(s.copyWith(showBottom: v)),
-        title: const Text('底部弹幕', style: TextStyle(fontSize: 14)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-        dense: true,
-      ),
-      SwitchListTile(
-        value: s.showInFullArea,
-        onChanged: (v) => _mutate(s.copyWith(showInFullArea: v)),
-        title: const Text('铺满整个播放区域', style: TextStyle(fontSize: 14)),
-        subtitle: Text(
-          '关闭后弹幕只出现在视频画面内，不进黑边',
-          style: TextStyle(
-            fontSize: 11,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+      M3EListItem(
+        headline: '滚动弹幕',
+        trailing: M3ESwitch(
+          value: s.showScroll,
+          onChanged: (v) => _mutate(s.copyWith(showScroll: v)),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-        dense: true,
       ),
-      SwitchListTile(
-        value: s.massiveMode,
-        onChanged: (v) => _mutate(s.copyWith(massiveMode: v)),
-        title: const Text('海量弹幕模式', style: TextStyle(fontSize: 14)),
-        subtitle: Text(
-          '轨道占满后允许叠加，高能段落不丢弹幕',
-          style: TextStyle(
-            fontSize: 11,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+      M3EListItem(
+        headline: '顶部弹幕',
+        trailing: M3ESwitch(
+          value: s.showTop,
+          onChanged: (v) => _mutate(s.copyWith(showTop: v)),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-        dense: true,
+      ),
+      M3EListItem(
+        headline: '底部弹幕',
+        trailing: M3ESwitch(
+          value: s.showBottom,
+          onChanged: (v) => _mutate(s.copyWith(showBottom: v)),
+        ),
+      ),
+      M3EListItem(
+        headline: '铺满整个播放区域',
+        supportingText: '关闭后弹幕只出现在视频画面内，不进黑边',
+        trailing: M3ESwitch(
+          value: s.showInFullArea,
+          onChanged: (v) => _mutate(s.copyWith(showInFullArea: v)),
+        ),
+      ),
+      M3EListItem(
+        headline: '海量弹幕模式',
+        supportingText: '轨道占满后允许叠加，高能段落不丢弹幕',
+        trailing: M3ESwitch(
+          value: s.massiveMode,
+          onChanged: (v) => _mutate(s.copyWith(massiveMode: v)),
+        ),
       ),
 
       _section(theme, '样式'),
@@ -268,14 +260,14 @@ class _DanmakuSettingsSheetState extends State<DanmakuSettingsSheet> {
                       ],
                     ),
                   ),
-                  TextButton(
+                  M3EButton.text(
                     onPressed: () => Navigator.of(context).pop(_draft),
                     child: const Text('完成'),
                   ),
                 ],
               ),
             ),
-            Divider(height: 1, color: theme.dividerColor),
+            M3EDivider(color: theme.dividerColor),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
@@ -334,18 +326,13 @@ class _DanmakuSettingsSheetState extends State<DanmakuSettingsSheet> {
               ),
             ],
           ),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 2.5,
-              overlayShape: SliderComponentShape.noOverlay,
-            ),
-            child: Slider(
-              value: value.clamp(min, max),
-              min: min,
-              max: max,
-              divisions: divisions,
-              onChanged: onChanged,
-            ),
+          M3ESlider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            divisions: divisions,
+            onChanged: onChanged,
+            size: M3ESliderSize.s,
           ),
         ],
       ),
@@ -372,23 +359,17 @@ Future<HwDecMode?> showDecoderPanel(
       padding: const EdgeInsets.only(bottom: 12),
       children: [
         for (final mode in HwDecMode.values)
-          ListTile(
+          M3EListItem(
             leading: Icon(
               mode == current
-                  ? Icons.radio_button_checked_rounded
-                  : Icons.radio_button_unchecked_rounded,
+                  ? M3EIcons.radio_button_checked_rounded
+                  : M3EIcons.radio_button_unchecked_rounded,
               color: mode == current
                   ? theme.colorScheme.primary
                   : theme.colorScheme.onSurfaceVariant,
             ),
-            title: Text(mode.label, style: const TextStyle(fontSize: 14)),
-            subtitle: Text(
-              mode.mpvValue,
-              style: TextStyle(
-                fontSize: 10.5,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+            headline: mode.label,
+            supportingText: mode.mpvValue,
             onTap: () => Navigator.of(sheetContext).pop(mode),
           ),
       ],
@@ -773,14 +754,14 @@ class _TrackSheetState extends State<_TrackSheet> {
                       ),
                     ),
                   ),
-                  TextButton(
+                  M3EButton.text(
                     onPressed: () => Navigator.of(context).pop(result()),
                     child: const Text('完成'),
                   ),
                 ],
               ),
             ),
-            Divider(height: 1, color: theme.dividerColor),
+            M3EDivider(color: theme.dividerColor),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
@@ -847,10 +828,11 @@ class _TrackSheetState extends State<_TrackSheet> {
           spacing: 8,
           children: [
             for (final rate in _rates)
-              ChoiceChip(
-                label: Text('${rate}x'),
+              M3EChip(
+                type: M3EChipType.filter,
+                label: '${rate}x',
                 selected: _rate == rate,
-                onSelected: (_) {
+                onPressed: () {
                   setState(() => _rate = rate);
                   widget.onRateChanged?.call(rate);
                 },
@@ -941,11 +923,12 @@ class _TrackSheetState extends State<_TrackSheet> {
           ],
         ),
       ),
-      Slider(
+      M3ESlider(
         value: _delay,
         min: -5,
         max: 5,
         divisions: 20,
+        size: M3ESliderSize.s,
         // **边拖边生效**：面板可能被拖柄/遮罩关闭（那条路径没有 result），
         // 只有「松开才应用」的旧写法会让用户觉得「怎么调都没反应」。
         onChanged: (v) {
@@ -968,8 +951,7 @@ class _TrackSheetState extends State<_TrackSheet> {
         )
       else
         for (final track in widget.tracks.audio)
-          ListTile(
-            dense: true,
+          M3EListItem(
             enabled: widget.onAudioPicked != null,
             onTap: widget.onAudioPicked == null
                 ? null
@@ -977,11 +959,8 @@ class _TrackSheetState extends State<_TrackSheet> {
                     widget.onAudioPicked!(track.id);
                     Navigator.of(context).pop(result());
                   },
-            leading: const Icon(Icons.audiotrack_rounded, size: 20),
-            title: Text(
-              track.title ?? track.language ?? track.id,
-              style: const TextStyle(fontSize: 14),
-            ),
+            leading: const Icon(M3EIcons.audiotrack_rounded, size: 20),
+            headline: track.title ?? track.language ?? track.id,
           ),
     ];
   }
@@ -994,18 +973,17 @@ class _TrackSheetState extends State<_TrackSheet> {
     String? badge,
     required VoidCallback onTap,
   }) {
-    return ListTile(
-      dense: true,
+    return M3EListItem(
       onTap: onTap,
       leading: Icon(
         selected
-            ? Icons.radio_button_checked_rounded
-            : Icons.radio_button_unchecked_rounded,
+            ? M3EIcons.radio_button_checked_rounded
+            : M3EIcons.radio_button_unchecked_rounded,
         color: selected
             ? theme.colorScheme.primary
             : theme.colorScheme.onSurfaceVariant,
       ),
-      title: Text(title, style: const TextStyle(fontSize: 14)),
+      headline: title,
       trailing: badge == null
           ? null
           : Container(

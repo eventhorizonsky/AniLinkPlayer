@@ -1,9 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../app_scope.dart';
 import '../data/auth_manager.dart';
+import '../design/app_search_field.dart';
+import '../design/app_snackbar.dart';
 import '../models/paged.dart';
 import '../models/user_profile.dart';
 import '../utils/motion.dart';
@@ -14,12 +17,11 @@ import 'trending_board_page.dart';
 
 /// 我的追番（对齐网页端 `Profile › Follows.vue`）。
 ///
-/// 筛选条与网页端一致：活跃 / 全部 / 想看 / 在看 / 看过 / 搁置 / 抛弃。
+/// 筛选条：活跃 / 全部 / 想看 / 在看 / 看过 / 搁置。
 /// 「活跃」走 `/follows/active/page`（后端按「有新剧集或最近更新」过滤），
 /// 其余按状态走 `/follows/status/{status}/page`，全部走 `/follows`。
 ///
-/// 状态修改与取消追番是**写操作**，本次开发未接（用户明确要求不做写操作），
-/// 因此卡片上只展示状态，不提供切换菜单。
+/// 追番是二元状态：未追 / 已追（默认在看）；状态修改与取消追番在详情页完成。
 class FollowsPage extends StatefulWidget {
   const FollowsPage({super.key, this.embedded = false});
 
@@ -38,7 +40,6 @@ class _FollowsPageState extends State<FollowsPage> {
     ('watching', '在看'),
     ('watched', '看过'),
     ('on_hold', '搁置'),
-    ('dropped', '抛弃'),
   ];
 
   static const int _pageSize = 24;
@@ -277,52 +278,39 @@ class _FollowsPageState extends State<FollowsPage> {
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final filter = _filters[index];
-                // 用 MD3 的 `FilterChip` 而不是自绘胶囊：
-                // 选中态/未选中态的底色、描边、水波纹、点击热区、
-                // 无障碍语义全部由框架给，切到液态玻璃风格时
-                // 圆角也会跟着 `chipTheme` 变成全圆。
-                return FilterChip(
-                  label: Text(filter.$2),
+                // 用 M3E 的筛选 Chip 而不是自绘胶囊：
+                // 选中态/未选中态的底色、描边、按压反馈、点击热区、
+                // 无障碍语义全部由组件给出。
+                return M3EChip(
+                  type: M3EChipType.filter,
+                  label: filter.$2,
                   selected: filter.$1 == _status,
-                  onSelected: (_) => _applyStatus(filter.$1),
-                  showCheckmark: false,
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  labelStyle: const TextStyle(fontSize: 12),
+                  onPressed: () => _applyStatus(filter.$1),
                 );
               },
             ),
           ),
           const SizedBox(height: 8),
-          TextField(
+          AppSearchField(
             controller: _input,
             textInputAction: TextInputAction.search,
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _submitSearch(),
-            decoration: InputDecoration(
-              hintText: '搜索番剧…',
-              prefixIcon: const Icon(Icons.search_rounded, size: 20),
-              suffixIcon: _input.text.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      tooltip: '清空',
-                      onPressed: () {
-                        _input.clear();
-                        _submitSearch();
-                      },
-                    ),
-              filled: true,
-              // MD3 的填充输入框用 `surfaceContainerHigh`，
-              // 半透明白在浅色主题下是「什么都没有」。
-              fillColor: theme.colorScheme.surfaceContainerHigh,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-            ),
+            placeholder: '搜索番剧…',
+            leadingIcon: M3EIcons.search_rounded,
+            trailing: _input.text.isEmpty
+                ? null
+                : M3EIconButton(
+                    variant: M3EIconButtonVariant.standard,
+                    size: M3EIconButtonSize.xs,
+                    inflateHitTarget: false,
+                    icon: const Icon(M3EIcons.close_rounded, size: 18),
+                    tooltip: '清空',
+                    onPressed: () {
+                      _input.clear();
+                      _submitSearch();
+                    },
+                  ),
           ),
         ],
       ),
@@ -337,7 +325,7 @@ class _FollowsPageState extends State<FollowsPage> {
     final error = _error;
     final items = _page.items;
 
-    return RefreshIndicator(
+    return M3ERefreshIndicator(
       onRefresh: _reload,
       child: CustomScrollView(
         controller: _scroll,
@@ -347,7 +335,7 @@ class _FollowsPageState extends State<FollowsPage> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyBlock(
-                icon: Icons.cloud_off_rounded,
+                icon: M3EIcons.cloud_off_rounded,
                 title: '加载追番失败',
                 hint: error,
                 isError: true,
@@ -358,7 +346,7 @@ class _FollowsPageState extends State<FollowsPage> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyBlock(
-                icon: Icons.bookmark_border_rounded,
+                icon: M3EIcons.bookmark_border_rounded,
                 title: '还没有追番记录',
                 hint: '在详情页追番后会出现在这里',
               ),
@@ -462,7 +450,6 @@ class _FollowsPageState extends State<FollowsPage> {
       return;
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('这条追番既没有片源也没有 Bangumi 关联')));
+    showAppSnackBar(context, message: '这条追番既没有片源也没有 Bangumi 关联');
   }
 }

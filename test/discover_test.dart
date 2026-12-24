@@ -5,7 +5,8 @@ import 'package:anilink_player_demo/models/json_value.dart';
 import 'package:anilink_player_demo/models/paged.dart';
 import 'package:anilink_player_demo/models/user_profile.dart';
 import 'package:anilink_player_demo/pages/player_settings_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 包一层最小 MaterialApp，供设置页与浮层单独测试。
@@ -32,10 +33,10 @@ void main() {
           of: find.text(title),
           matching: find.byType(PlayerSettingTile),
         ),
-        matching: find.byType(Switch),
+        matching: find.byType(M3ESwitch),
       );
       bool valueOf(String title) =>
-          tester.widget<Switch>(switchOf(title)).value;
+          tester.widget<M3ESwitch>(switchOf(title)).value;
 
       expect(valueOf('横向滑动调整视频进度'), isTrue);
 
@@ -66,7 +67,7 @@ void main() {
         matching: find.byType(PlayerSettingTile),
       );
       await tester.tap(
-        find.descendant(of: tile, matching: find.byType(Switch)),
+        find.descendant(of: tile, matching: find.byType(M3ESwitch)),
       );
       await tester.pumpAndSettle();
 

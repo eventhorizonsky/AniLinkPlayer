@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../design/app_sheet.dart';
 
@@ -57,7 +58,6 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
   late final TextEditingController _name;
 
   late bool _useHttps;
-  bool _obscure = true;
   bool _rememberPassword = false;
   String? _error;
 
@@ -203,22 +203,23 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
               // 解析结果会反过来覆盖用户正在输入的文本（实测会变成
               // `http: //192.168...` 这种残骸）。改为「粘贴后点解析」或
               // 收起键盘时解析，用户意图明确，也不会跟输入法抢光标。
-              TextField(
+              M3ETextField(
                 controller: _host,
                 keyboardType: TextInputType.url,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _adoptRawUrl(_host.text),
                 onTapOutside: (_) => _adoptRawUrl(_host.text),
                 onChanged: (_) => setState(() => _error = null),
-                decoration: InputDecoration(
-                  labelText: '服务器地址',
-                  hintText: '可粘贴完整 URL，如 https://nas:8443/emby',
-                  prefixIcon: const Icon(Icons.dns_rounded, size: 20),
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.link_rounded, size: 20),
-                    tooltip: '解析为协议/端口/路径',
-                    onPressed: () => _adoptRawUrl(_host.text),
-                  ),
+                label: '服务器地址',
+                placeholder: '可粘贴完整 URL，如 https://nas:8443/emby',
+                leading: const Icon(M3EIcons.dns_rounded, size: 20),
+                trailing: M3EIconButton(
+                  variant: M3EIconButtonVariant.standard,
+                  size: M3EIconButtonSize.xs,
+                  inflateHitTarget: false,
+                  icon: const Icon(M3EIcons.link_rounded, size: 20),
+                  tooltip: '解析为协议/端口/路径',
+                  onPressed: () => _adoptRawUrl(_host.text),
                 ),
               ),
               const SizedBox(height: 12),
@@ -227,96 +228,103 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
                 children: [
                   Expanded(
                     flex: 3,
-                    child: DropdownButtonFormField<bool>(
-                      initialValue: _useHttps,
-                      decoration: const InputDecoration(
-                        labelText: '协议',
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 14,
+                    child: M3EDropdownMenu<bool>(
+                      singleSelect: true,
+                      items: [
+                        M3EDropdownItem(
+                          label: 'HTTP',
+                          value: false,
+                          selected: !_useHttps,
                         ),
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: false, child: Text('HTTP')),
-                        DropdownMenuItem(value: true, child: Text('HTTPS')),
+                        M3EDropdownItem(
+                          label: 'HTTPS',
+                          value: true,
+                          selected: _useHttps,
+                        ),
                       ],
-                      onChanged: (value) =>
-                          setState(() => _useHttps = value ?? false),
+                      fieldStyle: const M3EDropdownFieldStyle(hintText: '协议'),
+                      onSelectionChanged: (items) {
+                        if (items.isEmpty) return;
+                        setState(() => _useHttps = items.first.value);
+                      },
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     flex: 2,
-                    child: TextField(
+                    child: M3ETextField(
                       controller: _port,
                       keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: '端口',
-                        hintText: _useHttps ? '443' : '80',
-                      ),
+                      label: '端口',
+                      placeholder: _useHttps ? '443' : '80',
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
 
-              TextField(
+              M3ETextField(
                 controller: _path,
-                decoration: const InputDecoration(
-                  labelText: '路径（可选，无则留空）',
-                  hintText: '/emby',
-                  prefixIcon: Icon(Icons.route_rounded, size: 20),
-                ),
+                label: '路径（可选，无则留空）',
+                placeholder: '/emby',
+                leading: const Icon(M3EIcons.route_rounded, size: 20),
               ),
               const SizedBox(height: 12),
 
-              TextField(
+              M3ETextField(
                 controller: _username,
-                autofillHints: const [AutofillHints.username],
-                decoration: const InputDecoration(
-                  labelText: '用户名',
-                  prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
-                ),
+                label: '用户名',
+                leading: const Icon(M3EIcons.person_outline_rounded, size: 20),
               ),
               const SizedBox(height: 12),
 
-              TextField(
+              M3ETextField(
                 controller: _password,
-                obscureText: _obscure,
-                autofillHints: const [AutofillHints.password],
+                label: _isNew ? '密码' : '密码（留空则不修改）',
+                obscureText: true,
+                showPasswordToggle: true,
                 onSubmitted: (_) => _submit(),
-                decoration: InputDecoration(
-                  labelText: _isNew ? '密码' : '密码（留空则不修改）',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscure
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      size: 20,
-                    ),
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                  ),
-                ),
+                leading: const Icon(M3EIcons.lock_outline_rounded, size: 20),
               ),
               const SizedBox(height: 8),
 
-              SwitchListTile(
-                value: _rememberPassword,
-                onChanged: (value) => setState(() => _rememberPassword = value),
-                contentPadding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-                title: const Text('记住密码用于自动续签', style: TextStyle(fontSize: 14)),
-                subtitle: Text(
-                  _useHttps
-                      ? '密码保存在系统安全存储中，登录过期时自动续签'
-                      : '当前为 HTTP：密码会明文传输；仍建议在服务端配置 HTTPS',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 11,
-                    color: _useHttps
-                        ? theme.colorScheme.onSurfaceVariant
-                        : theme.colorScheme.error,
-                  ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '记住密码用于自动续签',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _useHttps
+                                ? '密码保存在系统安全存储中，登录过期时自动续签'
+                                : '当前为 HTTP：密码会明文传输；仍建议在服务端配置 HTTPS',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                              color: _useHttps
+                                  ? theme.colorScheme.onSurfaceVariant
+                                  : theme.colorScheme.error,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    M3ESwitch(
+                      value: _rememberPassword,
+                      onChanged: (value) =>
+                          setState(() => _rememberPassword = value),
+                    ),
+                  ],
                 ),
               ),
 
@@ -326,7 +334,7 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
-                    Icons.lock_rounded,
+                    M3EIcons.lock_rounded,
                     size: 13,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -360,14 +368,14 @@ class _ServerEditSheetState extends State<_ServerEditSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
+                    child: M3EButton.outlined(
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Text('取消'),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: FilledButton(
+                    child: M3EButton.filled(
                       onPressed: _submit,
                       child: Text(_isEditing ? '保存' : '连接'),
                     ),

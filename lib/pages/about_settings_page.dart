@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' as legacy;
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/update_service.dart';
+import '../design/app_snackbar.dart';
 
 /// 设置页「关于」面板：版本信息、GitHub 更新检查与安装更新包。
 class AboutSettingsPane extends StatefulWidget {
@@ -69,69 +72,75 @@ class _AboutSettingsPaneState extends State<AboutSettingsPane> {
 
   Future<void> _showUpdateDialog(UpdateInfo info) async {
     final notes = info.notes.trim();
-    final action = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        final theme = Theme.of(dialogContext);
-        final markdownStyle = MarkdownStyleSheet.fromTheme(theme).copyWith(
-          p: theme.textTheme.bodySmall?.copyWith(height: 1.45),
-          h1: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-          h2: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-          h3: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-          listBullet: theme.textTheme.bodySmall?.copyWith(height: 1.45),
-          blockSpacing: 8,
-        );
-        return AlertDialog(
-          title: Text('发现新版本 v${info.version}'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('当前版本：v$_version'),
-                  if (info.asset != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      '安装包：${info.asset!.name}'
-                      '${info.asset!.size > 0 ? '（${_formatBytes(info.asset!.size)}）' : ''}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  if (notes.isEmpty)
-                    Text('暂无更新说明', style: theme.textTheme.bodySmall)
-                  else
-                    MarkdownBody(
+    final theme = Theme.of(context);
+    // flutter_markdown_plus 仍依赖旧版 ThemeData 类型；只在第三方 Markdown
+    // 子树内建一个本地桥接主题，页面其余控件保持 material_ui。
+    final legacyTheme = legacy.ThemeData(
+      useMaterial3: true,
+      brightness: theme.brightness,
+      colorSchemeSeed: theme.colorScheme.primary,
+    );
+    final markdownStyle = MarkdownStyleSheet.fromTheme(legacyTheme).copyWith(
+      p: theme.textTheme.bodySmall?.copyWith(height: 1.45),
+      h1: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      h2: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+      h3: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+      listBullet: theme.textTheme.bodySmall?.copyWith(height: 1.45),
+      blockSpacing: 8,
+    );
+    final action = await M3EDialog.show<String>(
+      context,
+      dialog: M3EDialog(
+        title: '发现新版本 v${info.version}',
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('当前版本：v$_version'),
+                if (info.asset != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '安装包：${info.asset!.name}'
+                    '${info.asset!.size > 0 ? '（${_formatBytes(info.asset!.size)}）' : ''}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+                const SizedBox(height: 12),
+                if (notes.isEmpty)
+                  Text('暂无更新说明', style: theme.textTheme.bodySmall)
+                else
+                  legacy.Theme(
+                    data: legacyTheme,
+                    child: MarkdownBody(
                       data: notes,
                       selectable: true,
                       styleSheet: markdownStyle,
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
-          actions: [
-            if (info.releaseUrl.isNotEmpty)
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop('release'),
-                child: const Text('打开发布页'),
-              ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('稍后'),
+        ),
+        actions: [
+          if (info.releaseUrl.isNotEmpty)
+            M3EButton.text(
+              onPressed: () => Navigator.of(context).pop('release'),
+              child: const Text('打开发布页'),
             ),
-            if (info.asset != null)
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop('install'),
-                child: const Text('下载并安装'),
-              ),
-          ],
-        );
-      },
+          M3EButton.text(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('稍后'),
+          ),
+          if (info.asset != null)
+            M3EButton.filled(
+              onPressed: () => Navigator.of(context).pop('install'),
+              child: const Text('下载并安装'),
+            ),
+        ],
+      ),
     );
     if (!mounted) return;
     if (action == 'install') {
@@ -197,8 +206,7 @@ class _AboutSettingsPaneState extends State<AboutSettingsPane> {
             : '更新包已下载到 ${file.path}';
       }
     });
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text(_status ?? '')));
+    showAppSnackBar(context, message: _status ?? '');
   }
 
   Future<void> _openReleasePage(UpdateInfo info) async {
@@ -257,7 +265,7 @@ class _AboutSettingsPaneState extends State<AboutSettingsPane> {
         ),
         const SizedBox(height: 18),
         if (_downloading) ...[
-          LinearProgressIndicator(
+          M3EProgressIndicator.linear(
             value: _total > 0 ? (_received / _total).clamp(0.0, 1.0) : null,
           ),
           const SizedBox(height: 6),
@@ -303,35 +311,38 @@ class _AboutSettingsPaneState extends State<AboutSettingsPane> {
           spacing: 10,
           runSpacing: 10,
           children: [
-            FilledButton.icon(
+            M3EButton.icon(
               onPressed: _checking || _downloading ? null : _checkForUpdates,
               icon: _checking
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: M3EProgressIndicator.circular(strokeWidth: 2),
                     )
-                  : const Icon(Icons.system_update_alt_rounded, size: 18),
+                  : const Icon(M3EIcons.system_update_alt_rounded, size: 18),
               label: Text(_checking ? '正在检查…' : '检查更新'),
             ),
             if (latest != null && asset != null)
-              OutlinedButton.icon(
+              M3EButton.icon(
+                style: M3EButtonStyle.outlined,
                 onPressed: _downloading
                     ? null
                     : () => unawaited(_downloadAndInstall(latest)),
-                icon: const Icon(Icons.download_rounded, size: 18),
+                icon: const Icon(M3EIcons.download_rounded, size: 18),
                 label: Text('下载 v${latest.version}'),
               ),
             if (latest != null && latest.releaseUrl.isNotEmpty)
-              TextButton.icon(
+              M3EButton.icon(
+                style: M3EButtonStyle.text,
                 onPressed: () => unawaited(_openReleasePage(latest)),
-                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                icon: const Icon(M3EIcons.open_in_new_rounded, size: 16),
                 label: const Text('打开 Release 页面'),
               ),
             if (_downloadedFile != null && !_downloading)
-              TextButton.icon(
+              M3EButton.icon(
+                style: M3EButtonStyle.text,
                 onPressed: () => unawaited(_installFile(_downloadedFile!)),
-                icon: const Icon(Icons.install_mobile_rounded, size: 18),
+                icon: const Icon(M3EIcons.install_mobile_rounded, size: 18),
                 label: const Text('重新安装已下载的更新'),
               ),
           ],

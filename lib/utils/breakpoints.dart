@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Material Design 3 窗口尺寸类别（Window size classes）。
 ///

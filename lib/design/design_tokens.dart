@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 界面风格。
 ///
@@ -18,7 +19,7 @@ enum UiStyle {
     label: 'MD3',
     tagline: 'Material Design 3',
     description: '色调面板 + 药丸指示器，强调色参与背景',
-    icon: Icons.rounded_corner_rounded,
+    icon: M3EIcons.rounded_corner_rounded,
   ),
 
   liquidGlass(
@@ -26,7 +27,7 @@ enum UiStyle {
     label: '液态玻璃',
     tagline: 'Liquid Glass',
     description: '中性画布 + 分组白卡，强调色只留给动作',
-    icon: Icons.blur_on_rounded,
+    icon: M3EIcons.blur_on_rounded,
   );
 
   const UiStyle({

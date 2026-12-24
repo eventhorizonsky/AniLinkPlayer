@@ -1,8 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../app_scope.dart';
+import '../design/app_snackbar.dart';
 import '../design/app_surface.dart';
 import '../models/anime_item.dart';
 import '../models/paged.dart';
@@ -113,7 +115,7 @@ class _HistoryPageState extends State<HistoryPage> {
       appBar: const SecondaryAppBar(title: '观看历史'),
       body: _loading
           ? const ListRowsSkeleton(count: 6, thumbWidth: 78, thumbHeight: 108)
-          : RefreshIndicator(onRefresh: _reload, child: _buildList(theme)),
+          : M3ERefreshIndicator(onRefresh: _reload, child: _buildList(theme)),
     );
   }
 
@@ -129,7 +131,7 @@ class _HistoryPageState extends State<HistoryPage> {
           SliverFillRemaining(
             hasScrollBody: false,
             child: EmptyBlock(
-              icon: Icons.cloud_off_rounded,
+              icon: M3EIcons.cloud_off_rounded,
               title: '加载播放历史失败',
               hint: error,
               isError: true,
@@ -140,7 +142,7 @@ class _HistoryPageState extends State<HistoryPage> {
           const SliverFillRemaining(
             hasScrollBody: false,
             child: EmptyBlock(
-              icon: Icons.history_rounded,
+              icon: M3EIcons.history_rounded,
               title: '还没有观看记录',
               hint: '看过的剧集会出现在这里',
             ),
@@ -176,8 +178,7 @@ class _HistoryPageState extends State<HistoryPage> {
   Future<void> _resume(PlayHistoryItem entry) async {
     final videoId = entry.videoId;
     if (videoId == null || videoId.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('这条记录没有可播放的视频')));
+      showAppSnackBar(context, message: '这条记录没有可播放的视频');
       return;
     }
 
@@ -253,10 +254,10 @@ class _HistoryCard extends StatelessWidget {
                     ),
                     Align(
                       alignment: Alignment.bottomCenter,
-                      child: LinearProgressIndicator(
+                      child: M3EProgressIndicator.linear(
                         value: item.ratio,
-                        minHeight: 3,
-                        backgroundColor: Colors.white.withValues(alpha: 0.25),
+                        strokeWidth: 3,
+                        trackColor: Colors.white.withValues(alpha: 0.25),
                       ),
                     ),
                   ],
@@ -296,7 +297,7 @@ class _HistoryCard extends StatelessWidget {
                   Row(
                     children: [
                       Icon(
-                        Icons.schedule_rounded,
+                        M3EIcons.schedule_rounded,
                         size: 12,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -322,18 +323,12 @@ class _HistoryCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      FilledButton.tonalIcon(
+                      M3EButton.icon(
+                        style: M3EButtonStyle.tonal,
+                        size: M3EButtonSize.xs,
                         onPressed: onPlay,
-                        style: FilledButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          minimumSize: const Size(0, 32),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                        ),
-                        icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                        label: const Text(
-                          '继续播放',
-                          style: TextStyle(fontSize: 12),
-                        ),
+                        icon: const Icon(M3EIcons.play_arrow_rounded, size: 16),
+                        label: const Text('继续播放'),
                       ),
                       const SizedBox(width: 8),
                       Text(

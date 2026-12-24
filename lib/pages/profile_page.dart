@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../app_scope.dart';
 import '../design/app_dialog.dart';
@@ -89,15 +90,16 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
     final auth = AppScope.of(context).auth;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('我的'),
+      appBar: M3EAppBar.top(
+        titleText: '我的',
         // 本页是底部导航的一个 Tab，不是被 push 出来的子页：
         // 左上角出现返回箭头会让人以为「按了会回上一页」，实际什么都没发生。
         automaticallyImplyLeading: false,
         actions: [
-          IconButton(
+          M3EIconButton(
+            variant: M3EIconButtonVariant.standard,
             onPressed: () => unawaited(_openSettings()),
-            icon: const Icon(Icons.settings_rounded),
+            icon: const Icon(M3EIcons.settings_rounded),
             tooltip: '设置',
           ),
           const SizedBox(width: 4),
@@ -106,7 +108,7 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
       body: ValueListenableBuilder(
         valueListenable: auth,
         builder: (context, state, _) {
-          return RefreshIndicator(
+          return M3ERefreshIndicator(
             onRefresh: _load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -188,19 +190,9 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
                         ),
                         if (user != null) ...[
                           const SizedBox(width: 8),
-                          // 用真的 MD3 `Chip`（紧凑变体），
+                          // 用 M3E 的 `Chip` 展示角色标签，
                           // 而不是手搓一个带圆角的彩色小方块。
-                          Chip(
-                            label: Text(user.roleLabel),
-                            visualDensity: VisualDensity.compact,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            labelStyle: theme.textTheme.labelSmall,
-                            padding: EdgeInsets.zero,
-                            labelPadding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                            ),
-                          ),
+                          M3EChip(label: user.roleLabel),
                         ],
                       ],
                     ),
@@ -218,7 +210,7 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
                       Row(
                         children: [
                           Icon(
-                            Icons.link_rounded,
+                            M3EIcons.link_rounded,
                             size: 12,
                             color: theme.colorScheme.tertiary,
                           ),
@@ -240,14 +232,15 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
                 ),
               ),
               if (!loggedIn)
-                FilledButton.tonal(
+                M3EButton.tonal(
                   onPressed: () => unawaited(_login()),
                   child: const Text('登录'),
                 )
               else
-                IconButton(
+                M3EIconButton(
+                  variant: M3EIconButtonVariant.standard,
                   onPressed: () => unawaited(_logout()),
-                  icon: const Icon(Icons.logout_rounded),
+                  icon: const Icon(M3EIcons.logout_rounded),
                   tooltip: '退出登录',
                 ),
             ],
@@ -262,28 +255,28 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
       (
         '追番',
         'active',
-        Icons.bookmark_rounded,
+        M3EIcons.bookmark_rounded,
         _stats.follows,
         (_) => const FollowsPage(),
       ),
       (
         '观看历史',
         'history',
-        Icons.history_rounded,
+        M3EIcons.history_rounded,
         _stats.history,
         (_) => const HistoryPage(),
       ),
       (
         '弹幕',
         'danmaku',
-        Icons.comment_rounded,
+        M3EIcons.comment_rounded,
         _stats.danmaku,
         (_) => const MyDanmakuPage(),
       ),
       (
         '未读消息',
         'messages',
-        Icons.notifications_rounded,
+        M3EIcons.notifications_rounded,
         _stats.unread,
         (_) => const MessageCenterPage(),
       ),
@@ -394,29 +387,31 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
   }
 
   Widget _buildEntries(ThemeData theme) {
-    final entries = <(IconData, String, String, WidgetBuilder?)>[
+    final entries = <(IconData, String, String, WidgetBuilder)>[
       (
-        Icons.download_for_offline_rounded,
+        M3EIcons.download_for_offline_rounded,
         '下载中心',
         '离线缓存 · 断网可看',
         (_) => const DownloadsPage(),
       ),
-      (Icons.history_rounded, '观看历史', '继续上次的播放', (_) => const HistoryPage()),
-      (Icons.bookmark_rounded, '我的追番', '管理收藏与观看状态', (_) => const FollowsPage()),
-      (Icons.comment_rounded, '我的弹幕', '查看发过的弹幕', (_) => const MyDanmakuPage()),
+      (M3EIcons.history_rounded, '观看历史', '继续上次的播放', (_) => const HistoryPage()),
       (
-        Icons.notifications_rounded,
+        M3EIcons.bookmark_rounded,
+        '我的追番',
+        '管理收藏与观看状态',
+        (_) => const FollowsPage(),
+      ),
+      (
+        M3EIcons.comment_rounded,
+        '我的弹幕',
+        '查看发过的弹幕',
+        (_) => const MyDanmakuPage(),
+      ),
+      (
+        M3EIcons.notifications_rounded,
         '消息中心',
         '剧集更新与系统通知',
         (_) => const MessageCenterPage(),
-      ),
-      (
-        Icons.dns_rounded,
-        '媒体端管理',
-        '切换/添加服务器',
-        // 服务器列表**是根路由**（冷启动入口），本项不 push 新页面，
-        // 而是在点击时直接 pop 回根路由（见 _openEntry 的特判）。
-        null,
       ),
     ];
 
@@ -435,32 +430,29 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
               ),
             ),
           ),
-          // MD3 Card 包一列 `ListTile`：分隔线由 ListTile 自己（或
-          // `Divider`）给出，点击态是标准水波纹，图标/标题/副标题
-          // 全部走 Material 的排版尺度。
+          // 一列 M3E 列表项：分隔线由 `M3EListItem.showDivider` 给出，
+          // 图标/标题/副标题全部走 M3E 的排版尺度。
           AppSurface(
             role: SurfaceRole.group,
             child: Column(
               children: [
-                for (var i = 0; i < entries.length; i++) ...[
-                  if (i > 0)
-                    Divider(height: 1, indent: 56, color: theme.dividerColor),
-                  ListTile(
+                for (var i = 0; i < entries.length; i++)
+                  M3EListItem(
+                    headline: entries[i].$2,
+                    supportingText: entries[i].$3,
                     leading: Icon(
                       entries[i].$1,
                       size: 22,
                       color: theme.colorScheme.primary,
                     ),
-                    title: Text(entries[i].$2),
-                    subtitle: Text(entries[i].$3),
                     trailing: Icon(
-                      Icons.chevron_right_rounded,
+                      M3EIcons.chevron_right_rounded,
                       size: 20,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
+                    showDivider: i < entries.length - 1,
                     onTap: () => unawaited(_openEntry(entries[i])),
                   ),
-                ],
               ],
             ),
           ),
@@ -470,18 +462,10 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
   }
 
   /// 打开一个功能入口。
-  ///
-  /// 「媒体端管理」的 builder 是 null，表示**不 push 新页面**而是 pop 回根
-  /// 路由（服务器列表页）。其余项正常 push。
   Future<void> _openEntry(
-    (IconData, String, String, WidgetBuilder?) entry,
+    (IconData, String, String, WidgetBuilder) entry,
   ) async {
     final builder = entry.$4;
-    if (builder == null) {
-      // 服务器列表是冷启动根路由：回到它就等于进了服务器配置页。
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      return;
-    }
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: builder));
     // 从历史/追番/弹幕页回来时统计数字可能变了，顺手刷新一次。
     if (mounted) unawaited(_load());

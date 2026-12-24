@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../design/app_sheet.dart';
 
@@ -133,7 +137,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                       ],
                     ),
                   ),
-                  TextButton(
+                  M3EButton.text(
                     onPressed: () {
                       final all = widget.options
                           .map((option) => option.number)
@@ -154,7 +158,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const M3EDivider(thickness: 1),
             Flexible(
               child: ListView.builder(
                 padding: EdgeInsets.zero,
@@ -165,7 +169,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                 },
               ),
             ),
-            const Divider(height: 1),
+            const M3EDivider(thickness: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               child: Row(
@@ -182,7 +186,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  FilledButton(
+                  M3EButton.filled(
                     onPressed: _selected.isEmpty
                         ? null
                         : () => Navigator.of(context).pop(_selected),
@@ -204,7 +208,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
         ? '${picked!.width}x${picked.height}'
         : null;
 
-    return InkWell(
+    return AppTappable(
       onTap: () => setState(() {
         if (selected) {
           _selected.remove(option.number);
@@ -216,7 +220,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
         padding: const EdgeInsets.fromLTRB(12, 4, 16, 4),
         child: Row(
           children: [
-            Checkbox(
+            M3ECheckbox(
               value: selected,
               onChanged: (_) => setState(() {
                 if (selected) {
@@ -269,7 +273,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                       if (option.isCached) ...[
                         const SizedBox(width: 8),
                         Icon(
-                          Icons.check_circle_rounded,
+                          M3EIcons.check_circle_rounded,
                           size: 13,
                           color: theme.colorScheme.primary,
                         ),

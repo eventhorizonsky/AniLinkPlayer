@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../data/auth_manager.dart';
 
@@ -70,9 +71,11 @@ class _RefreshScrim extends StatelessWidget {
                 SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(
+                  child: M3EProgressIndicator.circular(
+                    size: 20,
                     strokeWidth: 2.2,
                     color: Colors.white,
+                    trackColor: Colors.transparent,
                   ),
                 ),
                 SizedBox(width: 16),

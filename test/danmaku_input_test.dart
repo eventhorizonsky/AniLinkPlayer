@@ -1,5 +1,6 @@
 import 'package:anilink_player_demo/widgets/danmaku_input_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 播放器内嵌弹幕输入条的回归测试。
@@ -40,7 +41,7 @@ void main() {
     );
 
     // 输入框为空 → 发送按钮处于禁用态，点它什么都不该发生。
-    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.tap(find.byIcon(M3EIcons.send_rounded));
     await tester.pumpAndSettle();
 
     expect(calls, 0);
@@ -56,15 +57,15 @@ void main() {
       },
     );
 
-    await tester.enterText(find.byType(TextField), '  好番  ');
+    await tester.enterText(find.byType(M3ETextField), '  好番  ');
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.tap(find.byIcon(M3EIcons.send_rounded));
     await tester.pumpAndSettle();
 
     // 提交的是 trim 过的文本。
     expect(received, '好番');
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      tester.widget<M3ETextField>(find.byType(M3ETextField)).controller?.text,
       '',
     );
   });
@@ -72,13 +73,13 @@ void main() {
   testWidgets('发送失败时保留输入内容（不要求用户重打）', (tester) async {
     await pumpBar(tester, onSend: (_, _) async => false);
 
-    await tester.enterText(find.byType(TextField), '没发出去的弹幕');
+    await tester.enterText(find.byType(M3ETextField), '没发出去的弹幕');
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.tap(find.byIcon(M3EIcons.send_rounded));
     await tester.pumpAndSettle();
 
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      tester.widget<M3ETextField>(find.byType(M3ETextField)).controller?.text,
       '没发出去的弹幕',
     );
   });
@@ -91,7 +92,7 @@ void main() {
       onEditingChanged: events.add,
     );
 
-    await tester.tap(find.byType(TextField));
+    await tester.tap(find.byType(M3ETextField));
     await tester.pumpAndSettle();
     expect(events, contains(true));
 
@@ -104,7 +105,7 @@ void main() {
   testWidgets('enabled=false 时输入框不可编辑', (tester) async {
     await pumpBar(tester, onSend: (_, _) async => true, enabled: false);
 
-    final field = tester.widget<TextField>(find.byType(TextField));
+    final field = tester.widget<M3ETextField>(find.byType(M3ETextField));
     expect(field.enabled, isFalse);
   });
 
@@ -123,7 +124,7 @@ void main() {
     );
 
     await tester.pumpWidget(build());
-    await tester.enterText(find.byType(TextField), '打了一半的弹幕');
+    await tester.enterText(find.byType(M3ETextField), '打了一半的弹幕');
     await tester.pump();
 
     // 整棵树重建（模拟切全屏）：State 是全新的，但控制器没变。
@@ -132,7 +133,7 @@ void main() {
     await tester.pump();
 
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      tester.widget<M3ETextField>(find.byType(M3ETextField)).controller?.text,
       '打了一半的弹幕',
     );
 

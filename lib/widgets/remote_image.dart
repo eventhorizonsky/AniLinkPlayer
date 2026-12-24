@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../utils/image_source.dart';
 
@@ -151,7 +152,7 @@ class RemoteAvatar extends StatelessWidget {
     color: theme.colorScheme.surfaceContainerHighest,
     alignment: Alignment.center,
     child: Icon(
-      Icons.person_rounded,
+      M3EIcons.person_rounded,
       size: size * 0.6,
       color: theme.colorScheme.onSurfaceVariant,
     ),

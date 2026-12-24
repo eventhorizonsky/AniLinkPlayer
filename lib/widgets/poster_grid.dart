@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../design/design_tokens.dart';
 import 'poster_title.dart';
@@ -152,7 +156,7 @@ class PosterGridCard extends StatelessWidget {
     final radius = AppDesign.of(context).coverSmallRadius;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: InkWell(
+      child: AppTappable(
         onTap: onTap,
         borderRadius: BorderRadius.circular(radius),
         child: ClipRRect(
@@ -189,7 +193,7 @@ class PosterGridCard extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
-                            Icons.star_rounded,
+                            M3EIcons.star_rounded,
                             size: 10,
                             color: Color(0xFFFBBF24),
                           ),
@@ -291,7 +295,7 @@ class EmptyBlock extends StatelessWidget {
           ],
           if (onRetry != null) ...[
             const SizedBox(height: 16),
-            FilledButton.tonal(onPressed: onRetry, child: const Text('重试')),
+            M3EButton.tonal(onPressed: onRetry, child: const Text('重试')),
           ],
         ],
       ),
@@ -324,11 +328,7 @@ class LoadMoreFooter extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            const M3EProgressIndicator.circular(size: 14, strokeWidth: 2),
             const SizedBox(width: 9),
             Text(
               '加载中…',
@@ -360,7 +360,10 @@ class LoadMoreFooter extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: Center(
-        child: OutlinedButton(onPressed: onLoadMore, child: const Text('加载更多')),
+        child: M3EButton.outlined(
+          onPressed: onLoadMore,
+          child: const Text('加载更多'),
+        ),
       ),
     );
   }
