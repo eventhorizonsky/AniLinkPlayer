@@ -896,6 +896,7 @@ class AniLinkApi {
   /// 与 [reportPlayProgress] 是**两条独立的链路**：前者写本站的播放历史，
   /// 后者写 Bangumi 账号的「看过」标记。网页端两个都会打，所以这里也要
   /// 两个都打，否则用户在 Bangumi 的进度会和本站对不上。
+  /// [episodeNumber] 是 Bangumi 正片序列的 1-based 位置，不是标题里的集号。
   /// 服务端是异步执行、立即返回，失败不影响播放。
   Future<void> syncEpisodeWatched({
     required int animeId,

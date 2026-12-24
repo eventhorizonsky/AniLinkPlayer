@@ -120,18 +120,25 @@ class EpisodeItem {
   ) {
     if (remote.isEmpty) return episodes;
 
+    final byId = <String, RemoteEpisode>{};
     final byNumber = <String, RemoteEpisode>{};
     for (final entry in remote) {
+      final id = entry.episodeId.trim();
+      if (id.isNotEmpty) byId[id] = entry;
       final number = entry.episodeNumber.trim();
       if (number.isNotEmpty) byNumber[number] = entry;
     }
 
     final result = <EpisodeItem>[];
     for (final episode in episodes) {
+      // 优先按弹幕库 episodeId 匹配：它不受本地标题被覆盖、
+      // 或某季从第 11 话开始编号的影响。
+      final id = episode.episodeId?.toString();
+      final matchById = id == null ? null : byId[id];
       final number = RegExp(r'第\s*(\d+)\s*[话話集]')
           .firstMatch(episode.episodeTitle)
           ?.group(1);
-      final match = number == null ? null : byNumber[number];
+      final match = matchById ?? (number == null ? null : byNumber[number]);
       if (match == null) {
         result.add(episode);
         continue;

@@ -27,6 +27,7 @@ import '../data/progress_store.dart';
 import '../data/settings_store.dart';
 import '../data/system_channel.dart';
 import '../utils/diag_log.dart';
+import '../utils/playback_progress.dart';
 import '../design/app_sheet.dart';
 import '../design/app_snackbar.dart';
 import '../models/anime_detail.dart';
@@ -151,6 +152,7 @@ class _PlayerPageState extends State<PlayerPage>
   int _lastSavedSecond = -1;
   int _lastDispatchPosition = -1;
   int? _lastNextRemainingSeconds;
+  bool _completionSaveTriggered = false;
 
   /// 长按加速前的原始倍速；null 表示当前没在加速。
   double? _speedBeforeFastSkip;
@@ -544,9 +546,7 @@ class _PlayerPageState extends State<PlayerPage>
     if (_disposed || !mounted || watched == null) return;
     final ids = <String>{
       for (final episode in episodes)
-        if (watched.contains(
-          AniLinkApi.episodeNumberFrom(episode.episodeTitle),
-        ))
+        if (watched.contains(_bangumiEpisodePosition(episode, _detail)))
           episode.id,
     };
     if (ids.isEmpty) return;
@@ -577,7 +577,7 @@ class _PlayerPageState extends State<PlayerPage>
         final videoId = entry.videoId;
         if (videoId == null || !known.contains(videoId)) continue;
         if (int.tryParse(entry.animeId ?? '') != animeId) continue;
-        if (entry.isCompleted || entry.progressPercent >= 92) {
+        if (entry.isCompleted || entry.progressPercent >= 80) {
           watched.add(videoId);
         } else {
           watched.remove(videoId);
@@ -615,16 +615,32 @@ class _PlayerPageState extends State<PlayerPage>
     ];
   }
 
-  /// 从本地进度推断「已看」：看到 92% 以上视为看完。
+  /// 从本地进度推断「已看」：与网页端一致，看到 80% 以上视为看完。
   Set<String> _computeWatched(List<EpisodeItem> episodes) {
     final watched = <String>{};
     for (final episode in episodes) {
       final progress = _progressStore.get(episode.id);
-      if (progress != null && progress.ratio >= 0.92) {
+      if (progress != null && progress.ratio >= playbackCompletedRatio) {
         watched.add(episode.id);
       }
     }
     return watched;
+  }
+
+  /// 当前集在 Bangumi 正片序列中的 1-based 位置。
+  ///
+  /// 优先使用 raw-json 的 Bangumi 剧集表按 `episodeId` 对齐；
+  /// 拿不到剧集表时才退回旧逻辑，用本地标题里的集号兜底。
+  int? _bangumiEpisodePosition(EpisodeItem episode, AnimeDetail? detail) {
+    final remote = detail?.episodes ?? const <RemoteEpisode>[];
+    if (remote.isNotEmpty) {
+      return bangumiMainEpisodePosition(
+        episodeId: episode.episodeId?.toString(),
+        episodes: remote,
+      );
+    }
+    final fallback = AniLinkApi.episodeNumberFrom(episode.episodeTitle);
+    return fallback != null && fallback > 0 ? fallback : null;
   }
 
   Future<void> _loadSubjectComments() async {
@@ -1056,6 +1072,7 @@ class _PlayerPageState extends State<PlayerPage>
       _autoNextFired = false;
       _autoNextCancelled = false;
       _introSkipped = false;
+      _completionSaveTriggered = false;
       _showIntroButton = false;
       _showNextEpisode = false;
       _chapters = const [];
@@ -1875,6 +1892,10 @@ class _PlayerPageState extends State<PlayerPage>
     final current = _current;
     final detail = _detail;
     final reporter = AppScope.of(context).progressReporter;
+    final auth = AppScope.of(context).auth.value;
+    // 与网页端一致：只要有 token 就尝试同步；续签期间 token 仍在，
+    // 不能因为状态暂时是 refreshing 而漏掉这次「看过」标记。
+    final loggedIn = auth.token != null && auth.token!.isNotEmpty;
     final offline = _isOffline || _episodesFromCacheOnly;
     final now = DateTime.now().millisecondsSinceEpoch;
 
@@ -1898,6 +1919,7 @@ class _PlayerPageState extends State<PlayerPage>
       duration: duration,
       now: now,
       force: force,
+      loggedIn: loggedIn,
     );
   }
 
@@ -1911,18 +1933,19 @@ class _PlayerPageState extends State<PlayerPage>
     required Duration duration,
     required int now,
     required bool force,
+    required bool loggedIn,
   }) async {
     final animeId = widget.item.animeId;
-    final ratio = duration.inMilliseconds <= 0
-        ? 0.0
-        : (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
-    final completed = ratio >= 0.92;
-    final episodeNumber = AniLinkApi.episodeNumberFrom(current.episodeTitle);
-    final numericAnimeId = animeId;
+    final completed = isPlaybackCompleted(position, duration);
+    final bangumiPosition = completed
+        ? _bangumiEpisodePosition(current, detail)
+        : null;
+    final shouldSyncBangumi =
+        completed && loggedIn && animeId != null && bangumiPosition != null;
 
     // 播放到完成阈值时立即本地标记「看过」，不等 Bangumi 异步写入完成。
     if (completed &&
-        episodeNumber != null &&
+        bangumiPosition != null &&
         mounted &&
         !_watchedEpisodeIds.contains(current.id)) {
       setState(() {
@@ -1941,8 +1964,8 @@ class _PlayerPageState extends State<PlayerPage>
         durationSeconds: duration.inSeconds,
         isCompleted: completed,
         capturedAt: now,
-        bangumiAnimeId: completed ? numericAnimeId : null,
-        episodeNumber: completed ? episodeNumber?.toString() : null,
+        bangumiAnimeId: shouldSyncBangumi ? animeId : null,
+        episodeNumber: shouldSyncBangumi ? '$bangumiPosition' : null,
       ),
       offline: offline,
       force: force,
@@ -2815,6 +2838,13 @@ class _PlayerPageState extends State<PlayerPage>
     final player = _settingsStore.value.player;
     final position = _controller.position.value;
     final duration = _controller.duration.value;
+
+    // 与网页端一致：跨过 80% 就立即上报并同步 Bangumi「看过」，
+    // 不等 5 秒心跳，也避免继续播放时反复触发。
+    if (!_completionSaveTriggered && isPlaybackCompleted(position, duration)) {
+      _completionSaveTriggered = true;
+      unawaited(_saveProgress(force: true));
+    }
 
     var introButton = false;
     final intro = Duration(seconds: player.clientSkipIntroSeconds);

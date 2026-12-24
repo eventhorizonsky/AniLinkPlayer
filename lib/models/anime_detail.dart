@@ -280,14 +280,18 @@ class RemoteEpisode {
   const RemoteEpisode({
     required this.episodeNumber,
     required this.title,
+    this.episodeId = '',
     this.airDate,
   });
 
+  /// 弹幕库剧集 ID，用来和本地媒体库的 [EpisodeItem.episodeId] 对齐。
+  final String episodeId;
   final String episodeNumber;
   final String title;
   final DateTime? airDate;
 
   factory RemoteEpisode.fromJson(Map<String, dynamic> json) => RemoteEpisode(
+    episodeId: json['episodeId']?.toString() ?? '',
     episodeNumber: json['episodeNumber']?.toString() ?? '',
     title: json['episodeTitle']?.toString() ?? '',
     airDate: DateTime.tryParse(json['airDate']?.toString() ?? ''),

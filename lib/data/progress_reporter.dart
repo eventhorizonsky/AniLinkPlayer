@@ -41,7 +41,7 @@ class PendingProgress {
   /// 需要同步到 Bangumi 时的番剧 id（数字形式）。
   final int? bangumiAnimeId;
 
-  /// 需要同步到 Bangumi 时的集号（「5」这种纯数字串）。
+  /// 需要同步到 Bangumi 时的正片位置（「5」这种 1-based 纯数字串）。
   final String? episodeNumber;
 
   /// 合并键：同一集的多条记录只保留最新的一条。
@@ -107,6 +107,7 @@ class PendingProgress {
 ///
 /// 主播放进度和 Bangumi 同步是两条链路；主进度成功不代表 Bangumi
 /// 同步成功。失败时不能把整条进度丢掉，也不能阻塞主进度上报。
+/// 播放达到看完阈值后立即尝试同步；失败的条目留在队列里等待补报。
 @immutable
 class _BangumiSync {
   const _BangumiSync({
@@ -174,10 +175,12 @@ class ProgressReporter {
       _serverId = next;
       _queue.clear();
       _bangumiQueue.clear();
+      _bangumiSynced.clear();
       _lastOnlineAt.clear();
       _loaded = false;
       _loading = null;
       _flushing = false;
+      _bangumiFlushing = false;
       _epoch++;
       await _ensureLoaded();
     });
@@ -200,10 +203,12 @@ class ProgressReporter {
 
   final Map<String, PendingProgress> _queue = {};
   final Map<String, _BangumiSync> _bangumiQueue = {};
+  final Set<String> _bangumiSynced = {};
   final Map<String, int> _lastOnlineAt = {};
 
   bool _loaded = false;
   bool _flushing = false;
+  bool _bangumiFlushing = false;
   Future<void>? _loading;
   Future<void> _pendingSwitch = Future<void>.value();
   Future<void> _persistChain = Future<void>.value();
@@ -333,8 +338,13 @@ class ProgressReporter {
     if (epoch != _epoch) return;
 
     final mustSend = force || progress.isCompleted;
+    final shouldSyncBangumi =
+        progress.isCompleted &&
+        progress.bangumiAnimeId != null &&
+        (progress.episodeNumber?.trim().isNotEmpty ?? false);
     if (offline) {
       _merge(progress);
+      if (shouldSyncBangumi) _enqueueBangumi(progress);
       await _persist();
       return;
     }
@@ -344,9 +354,20 @@ class ProgressReporter {
     final throttled = now - last < minOnlineIntervalMs;
     if (throttled && !mustSend) {
       _merge(progress);
+      if (shouldSyncBangumi) _enqueueBangumi(progress);
       await _persist();
       return;
     }
+
+    if (shouldSyncBangumi) {
+      _enqueueBangumi(progress);
+      await _persist();
+    }
+    // Bangumi 同步和主播放进度是两条独立链路：同时发出，互不阻塞。
+    // 同步失败会留在 outbox 里，等下一次上报或 flushPending 再试。
+    final syncFuture = shouldSyncBangumi
+        ? _flushBangumi(epoch, requestApi)
+        : Future<void>.value();
 
     _lastOnlineAt[progress.key] = now;
     final ok = await _send(progress, requestApi, epoch);
@@ -362,6 +383,7 @@ class ProgressReporter {
       _merge(progress);
     }
     await _persist();
+    await syncFuture;
   }
 
   void _merge(PendingProgress progress) {
@@ -408,23 +430,28 @@ class ProgressReporter {
       return false;
     }
 
-    final animeId = progress.bangumiAnimeId;
-    final number = progress.episodeNumber;
-    if (epoch == _epoch &&
-        progress.isCompleted &&
-        animeId != null &&
-        number != null) {
-      final sync = _BangumiSync(
-        animeId: animeId,
-        episodeNumber: number,
-        capturedAt: progress.capturedAt,
-      );
-      final existing = _bangumiQueue[sync.key];
-      if (existing == null || existing.capturedAt <= sync.capturedAt) {
-        _bangumiQueue[sync.key] = sync;
-      }
-    }
     return true;
+  }
+
+  void _enqueueBangumi(PendingProgress progress) {
+    final animeId = progress.bangumiAnimeId;
+    final number = progress.episodeNumber?.trim();
+    if (!progress.isCompleted ||
+        animeId == null ||
+        number == null ||
+        number.isEmpty) {
+      return;
+    }
+    final sync = _BangumiSync(
+      animeId: animeId,
+      episodeNumber: number,
+      capturedAt: progress.capturedAt,
+    );
+    if (_bangumiSynced.contains(sync.key)) return;
+    final existing = _bangumiQueue[sync.key];
+    if (existing == null || existing.capturedAt <= sync.capturedAt) {
+      _bangumiQueue[sync.key] = sync;
+    }
   }
 
   /// 把离线积压的主进度和 Bangumi 同步分别补报。
@@ -461,23 +488,35 @@ class ProgressReporter {
   }
 
   Future<void> _flushBangumi(int epoch, AniLinkApi requestApi) async {
-    if (_bangumiQueue.isEmpty) return;
-    final items = _bangumiQueue.values.toList()
-      ..sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
-    for (final item in items) {
-      if (epoch != _epoch) return;
-      try {
-        await requestApi.syncEpisodeWatched(
-          animeId: item.animeId,
-          episodeNumber: item.episodeNumber,
-        );
+    if (_bangumiQueue.isEmpty || _bangumiFlushing) return;
+    _bangumiFlushing = true;
+    try {
+      while (true) {
         if (epoch != _epoch) return;
-        _bangumiQueue.remove(item.key);
-        await _persist();
-      } on Object catch (error) {
-        debugPrint('同步 Bangumi 看过失败: $error');
-        break;
+        final items =
+            _bangumiQueue.values
+                .where((item) => !_bangumiSynced.contains(item.key))
+                .toList()
+              ..sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
+        if (items.isEmpty) break;
+
+        final item = items.first;
+        try {
+          await requestApi.syncEpisodeWatched(
+            animeId: item.animeId,
+            episodeNumber: item.episodeNumber,
+          );
+          if (epoch != _epoch) return;
+          _bangumiQueue.remove(item.key);
+          _bangumiSynced.add(item.key);
+          await _persist();
+        } on Object catch (error) {
+          debugPrint('同步 Bangumi 看过失败: $error');
+          break;
+        }
       }
+    } finally {
+      if (epoch == _epoch) _bangumiFlushing = false;
     }
   }
 }
