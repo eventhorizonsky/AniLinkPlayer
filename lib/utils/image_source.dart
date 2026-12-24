@@ -12,19 +12,55 @@ String? _imageBaseUrl;
 set imageBaseUrl(String? url) =>
     _imageBaseUrl = (url == null || url.isEmpty) ? null : url;
 
-/// 把服务端下发的相对图片地址补全成绝对地址；本地路径与绝对 URL 原样返回。
+/// 把服务端下发的相对图片地址补全成绝对地址；本地路径与非 Bangumi 的
+/// 绝对 URL 原样返回（Bangumi 图片主机的绝对地址改写成服务端代理，见下）。
 ///
 /// 只处理 `/api/` 前缀，避免把下载中心的本地路径
 /// （`/data/user/0/.../cover.jpg`）误判成服务器地址。
+///
+/// ## Bangumi 图片走服务端代理
+///
+/// 服务端在 ECH / 代理方案下会把封面改写为 `/api/images/bgm?u=...`，
+/// 但 Bangumi 接口原样透传的评论头像仍是 `https://lain.bgm.tv/...`。
+/// 客户端直连 `lain.bgm.tv` 在 ECH 环境下会被 DNS / SNI 阻断，头像就只剩
+/// 灰色占位。这里把 Bangumi 官方图片主机的绝对地址也改写成服务端代理，
+/// 与封面走同一条可用通道（镜像模式下服务端白名单同样允许官方主机）。
 String resolveImageUrl(String source) {
   final s = source.trim();
   if (s.isEmpty) return s;
-  if (s.startsWith('//')) return 'https:$s';
-  if (_imageBaseUrl != null && s.startsWith('/api/')) {
-    final base = _imageBaseUrl!;
-    return base.endsWith('/') ? '$base${s.substring(1)}' : '$base$s';
+  final normalized = s.startsWith('//') ? 'https:$s' : s;
+  final base = _imageBaseUrl;
+  if (base == null || base.isEmpty) return normalized;
+
+  if (normalized.startsWith('/api/')) {
+    return base.endsWith('/')
+        ? '$base${normalized.substring(1)}'
+        : '$base$normalized';
   }
-  return s;
+
+  final uri = Uri.tryParse(normalized);
+  if (uri != null &&
+      (uri.scheme == 'http' || uri.scheme == 'https') &&
+      isBangumiImageHost(uri.host)) {
+    final upstream = uri.scheme == 'http'
+        ? uri.replace(scheme: 'https').toString()
+        : normalized;
+    final proxy = base.endsWith('/')
+        ? '${base}api/images/bgm'
+        : '$base/api/images/bgm';
+    return '$proxy?u=${Uri.encodeComponent(upstream)}';
+  }
+  return normalized;
+}
+
+/// 是否是 Bangumi 官方图片主机（`lain.bgm.tv` / `api.bgm.tv` 等）。
+bool isBangumiImageHost(String host) {
+  final h = host.trim().toLowerCase();
+  if (h.isEmpty) return false;
+  return h == 'bgm.tv' ||
+      h.endsWith('.bgm.tv') ||
+      h == 'chii.in' ||
+      h.endsWith('.chii.in');
 }
 
 /// 区分「本地文件」与「网络地址」的图片来源。
@@ -44,6 +80,9 @@ String resolveImageUrl(String source) {
 bool isLocalImageSource(String source) {
   if (source.isEmpty) return false;
   if (source.startsWith('file://')) return true;
+  // 服务端相对地址（如 `/api/images/bgm?u=...`）不是本地文件，
+  // 必须先经过 resolveImageUrl 拼上服务器地址。
+  if (source.startsWith('/api/')) return false;
   // Android / Linux / macOS 的绝对路径。
   if (source.startsWith('/')) return true;
   // Windows 盘符路径（桌面端调试用，顺带兼容一下）。

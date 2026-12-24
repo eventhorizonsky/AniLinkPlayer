@@ -202,4 +202,37 @@ class SystemChannel {
       return const [];
     }
   }
+
+  /// 启动 / 更新离线缓存的前台服务通知。
+  ///
+  /// 只负责让系统把进程当「正在执行用户可见任务」的前台进程，避免退到
+  /// 后台后网络与定时器被冻结；下载本身仍由 Dart 侧的 DownloadManager 完成。
+  static Future<bool> updateDownloadNotification({
+    required String title,
+    required String text,
+    int progress = 0,
+    int max = 0,
+    bool first = false,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        first ? 'startDownloadNotification' : 'updateDownloadNotification',
+        {'title': title, 'text': text, 'progress': progress, 'max': max},
+      );
+      return ok ?? false;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// 移除离线缓存通知并结束后台保活。
+  static Future<void> stopDownloadNotification() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod<void>('stopDownloadNotification');
+    } on Object {
+      // 忽略：非 Android / 单测环境 / 服务未启动。
+    }
+  }
 }

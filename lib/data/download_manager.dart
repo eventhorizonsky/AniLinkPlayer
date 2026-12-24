@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../models/anime_detail.dart';
 import '../models/episode_item.dart';
 import '../models/json_value.dart';
+import '../utils/image_source.dart';
 import 'anilink_api.dart';
 import 'download_preference.dart';
 import 'download_store.dart';
@@ -242,6 +243,14 @@ class DownloadManager {
 
   void _scheduleJobClear(int animeId) {
     _jobClearTimers.remove(animeId)?.cancel();
+    final job = _jobs[animeId];
+    if (job == null) return;
+    // 失败 / 取消的任务保留在 jobs 里：下载中心要显示「下载中断 / 已取消」
+    // 并提供重新下载入口。只有成功收尾的任务才延迟清掉进度条。
+    if ((job.failed != null || job.cancelled) &&
+        store.byId(animeId)?.isComplete != true) {
+      return;
+    }
     _jobClearTimers[animeId] = Timer(const Duration(seconds: 2), () {
       _jobClearTimers.remove(animeId);
       if (_running.contains(animeId) || isDownloading(animeId)) return;
@@ -617,15 +626,23 @@ class DownloadManager {
     if (coverUrl != null && coverUrl.isNotEmpty) {
       try {
         final file = store.coverFile(animeId);
-        if (!await file.exists()) {
+        if (!await file.exists() || await file.length() == 0) {
+          await file.parent.create(recursive: true);
+          // 封面可能来自 Bangumi 图片主机（`lain.bgm.tv`）或服务端下发的
+          // 相对代理地址（`/api/images/bgm?u=...`）：统一交给
+          // [resolveImageUrl] 补全 / 改写成服务端代理，避免 ECH 环境下
+          // 直连失败导致下载中心没有封面。
+          final resolved = resolveImageUrl(coverUrl);
           final response = await _client
-              .get(Uri.parse(coverUrl))
+              .get(Uri.parse(resolved), headers: _headersFor(resolved))
               .timeout(const Duration(seconds: 20));
-          if (response.statusCode == 200) {
+          if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
             await file.writeAsBytes(response.bodyBytes, flush: true);
           }
         }
-        if (await file.exists()) coverPath = file.path;
+        if (await file.exists() && await file.length() > 0) {
+          coverPath = file.path;
+        }
       } on Object catch (error) {
         debugPrint('缓存封面失败: $error');
       }
@@ -708,6 +725,42 @@ class DownloadManager {
     width: episode.width,
     height: episode.height,
   );
+
+  /// 对本站地址附带鉴权头；第三方地址（资源 CDN 等）不带 token。
+  Map<String, String> _headersFor(String url) {
+    final base = api.baseUrl;
+    if (base.isNotEmpty && url.startsWith(base)) return api.authHeaders;
+    return const {};
+  }
+
+  /// 补抓下载中心里缺失的本地封面。
+  ///
+  /// 旧版本在 ECH / 代理方案下可能因为直连 `lain.bgm.tv` 失败而没把封面
+  /// 落盘（`coverUrl` 为 null 或指向远程地址）。这里在打开下载中心时按需
+  /// 重试一次：成功则写回本地文件并更新索引，失败则 UI 退回远程图 / 占位。
+  Future<void> repairMissingCovers() async {
+    for (final anime in [...store.animes]) {
+      final local = anime.localCoverPath;
+      if (local != null && await File(local).exists()) continue;
+      final url = anime.toAnimeDetail()?.imageUrl ?? anime.coverUrl;
+      if (url == null || url.isEmpty) continue;
+      final resolved = resolveImageUrl(url);
+      if (isLocalImageSource(resolved)) continue;
+      try {
+        final file = store.coverFile(anime.animeId);
+        await file.parent.create(recursive: true);
+        final response = await _client
+            .get(Uri.parse(resolved), headers: _headersFor(resolved))
+            .timeout(const Duration(seconds: 20));
+        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+          await file.writeAsBytes(response.bodyBytes, flush: true);
+          await store.updateCover(anime.animeId, file.path);
+        }
+      } on Object catch (error) {
+        debugPrint('补抓封面失败 ${anime.title}: $error');
+      }
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // 单集：视频 + 弹幕 + 字幕

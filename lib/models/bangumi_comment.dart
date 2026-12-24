@@ -53,10 +53,16 @@ class BangumiComment {
     }
 
     // 后端可能返回相对路径，用接口给的 imageBaseUrl 拼成绝对地址。
+    //
+    // 但服务端自己下发的 `/api/images/bgm?u=...`（ECH / 代理方案）是
+    // 相对服务端根路径，不能拼 Bangumi CDN 的 imageBaseUrl——它由
+    // 客户端的 resolveImageUrl 统一补当前服务器地址。
     if (avatar != null &&
         imageBaseUrl != null &&
         imageBaseUrl.isNotEmpty &&
-        avatar.startsWith('/')) {
+        avatar.startsWith('/') &&
+        !avatar.startsWith('/api/') &&
+        !avatar.startsWith('//')) {
       avatar = '$imageBaseUrl$avatar';
     }
 

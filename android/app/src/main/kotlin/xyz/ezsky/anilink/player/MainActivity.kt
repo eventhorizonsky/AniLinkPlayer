@@ -1,10 +1,13 @@
 package xyz.ezsky.anilink.player
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.core.app.ActivityCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -65,9 +68,55 @@ class MainActivity : FlutterActivity() {
                     "enterPip" -> result.success(enterPip())
                     "primaryAbi" -> result.success(Build.SUPPORTED_ABIS.firstOrNull() ?: "")
                     "installApk" -> result.success(installApk(call.argument<String>("path")))
+                    // ---- 离线缓存前台服务通知 ----
+                    "startDownloadNotification", "updateDownloadNotification" -> {
+                        val title = call.argument<String>("title") ?: "AniLink 正在缓存"
+                        val text = call.argument<String>("text") ?: ""
+                        val progress = call.argument<Int>("progress") ?: 0
+                        val max = call.argument<Int>("max") ?: 0
+                        if (call.method == "startDownloadNotification") {
+                            requestNotificationPermissionIfNeeded()
+                        }
+                        result.success(
+                            DownloadNotificationService.start(
+                                this,
+                                title,
+                                text,
+                                progress,
+                                max,
+                            ),
+                        )
+                    }
+                    "stopDownloadNotification" -> {
+                        DownloadNotificationService.stop(this)
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /** Android 13+ 显示通知需要运行时权限；未授权时请求一次（失败不影响前台服务本身）。 */
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        try {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                NOTIFICATION_PERMISSION_REQUEST,
+            )
+        } catch (_: Throwable) {
+            // 个别 ROM / 测试环境可能拒绝弹窗，忽略即可。
+        }
+    }
+
+    private companion object {
+        const val NOTIFICATION_PERMISSION_REQUEST = 4202
     }
 
     /**

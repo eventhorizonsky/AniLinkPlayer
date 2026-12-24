@@ -245,12 +245,13 @@ class CachedAnime {
     List<CachedEpisode>? episodes,
     DateTime? cachedAt,
     Map<String, dynamic>? detailJson,
+    String? coverUrl,
   }) {
     return CachedAnime(
       animeId: animeId,
       title: title,
       subtitle: subtitle,
-      coverUrl: coverUrl,
+      coverUrl: coverUrl ?? this.coverUrl,
       summary: summary,
       typeDescription: typeDescription,
       rating: rating,
@@ -747,6 +748,15 @@ class DownloadStore extends ChangeNotifier {
       list.add(episode);
     }
     _anime[animeId] = anime.copyWith(episodes: list);
+    await _writeIndex();
+    notifyListeners();
+  }
+
+  /// 更新某部番剧的本地封面路径（封面补抓成功后回写索引）。
+  Future<void> updateCover(int animeId, String coverPath) async {
+    final anime = _anime[animeId];
+    if (anime == null) return;
+    _anime[animeId] = anime.copyWith(coverUrl: coverPath);
     await _writeIndex();
     notifyListeners();
   }
