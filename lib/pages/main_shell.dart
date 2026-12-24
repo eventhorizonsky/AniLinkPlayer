@@ -6,6 +6,7 @@ import '../design/app_controls.dart';
 import '../app_scope.dart';
 import '../data/server_store.dart';
 import '../utils/breakpoints.dart';
+import '../widgets/animated_tab_stack.dart';
 import '../widgets/update_launch_check.dart';
 import 'downloads_page.dart';
 import 'follows_page.dart';
@@ -119,7 +120,7 @@ class _MainShellState extends State<MainShell> {
       children: [
         KeyedSubtree(
           key: ValueKey(_servers?.startupServer?.id ?? 'none'),
-          child: IndexedStack(
+          child: AnimatedTabStack(
             index: _index,
             children: [
               HomePage(serverId: widget.serverId),

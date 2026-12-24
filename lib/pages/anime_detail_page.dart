@@ -215,7 +215,7 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
     final render = _headerKey.currentContext?.findRenderObject();
     final headerHeight = render is RenderBox ? render.size.height : 360.0;
     final topInset = MediaQuery.paddingOf(context).top;
-    final pinnedHeight = topInset + 56 + (_offline ? 0 : 48);
+    final pinnedHeight = topInset + AppTopBarSpec.height + (_offline ? 0 : 48);
     final start = (headerHeight - pinnedHeight).clamp(0.0, double.infinity);
     final next = ((_scroll.offset - start) / 56).clamp(0.0, 1.0).toDouble();
     if ((next - _headerProgress.value).abs() > 0.01) {
@@ -1141,12 +1141,12 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
                     ),
                   ),
                   child: SizedBox(
-                    height: topInset + 56 + tabHeight,
+                    height: topInset + AppTopBarSpec.height + tabHeight,
                     child: Column(
                       children: [
                         SizedBox(height: topInset),
                         SizedBox(
-                          height: 56,
+                          height: AppTopBarSpec.height,
                           child: _buildPinnedAppBar(theme, detail),
                         ),
                         if (!_offline)
@@ -1191,9 +1191,7 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
               detail.primaryTitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+              style: AppTopBarSpec.titleStyle(theme),
             ),
           ),
           if (bangumiUrl != null && !_offline)
@@ -1630,7 +1628,7 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
       child: AppIconButton(
         variant: M3EIconButtonVariant.standard,
         onPressed: onTap,
-        icon: Icon(icon, size: 24, color: color),
+        icon: Icon(icon, size: AppTopBarSpec.iconSize, color: color),
         tooltip: tooltip,
         decoration: M3EIconButtonDecoration(
           backgroundColor: const WidgetStatePropertyAll(Colors.transparent),

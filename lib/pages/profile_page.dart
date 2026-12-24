@@ -103,10 +103,9 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
         // 本页是底部导航的一个 Tab，不是被 push 出来的子页。
         automaticallyImplyLeading: false,
         actions: [
-          AppIconButton(
-            variant: M3EIconButtonVariant.standard,
+          AppTopBarIcon(
             onPressed: () => unawaited(_openSettings()),
-            icon: const Icon(M3EIcons.tune_rounded),
+            icon: M3EIcons.tune_rounded,
             tooltip: '设置',
           ),
           const SizedBox(width: 4),

@@ -296,7 +296,7 @@ class SecondaryAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool showHome;
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(AppTopBarSpec.height);
 
   @override
   Widget build(BuildContext context) {
@@ -309,28 +309,22 @@ class SecondaryAppBar extends StatelessWidget implements PreferredSizeWidget {
         mainAxisSize: MainAxisSize.max,
         children: [
           if (canPop)
-            AppIconButton(
-              variant: M3EIconButtonVariant.standard,
-              size: M3EIconButtonSize.sm,
+            AppTopBarIcon(
               onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(M3EIcons.arrow_back_rounded, size: 22),
+              icon: M3EIcons.arrow_back_rounded,
               tooltip: '返回',
             ),
           if (showHome)
-            AppIconButton(
-              variant: M3EIconButtonVariant.standard,
-              size: M3EIconButtonSize.sm,
+            AppTopBarIcon(
               onPressed: () => popToHome(context),
-              icon: const Icon(M3EIcons.home_outlined, size: 21),
+              icon: M3EIcons.home_outlined,
               tooltip: '回到首页',
             ),
           const SizedBox(width: 4),
-          Expanded(
-            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
+          Expanded(child: AppTopBarTitle(title)),
         ],
       ),
-      toolbarHeight: kToolbarHeight,
+      toolbarHeight: AppTopBarSpec.height,
       automaticallyImplyLeading: false,
       actions: actions,
     );

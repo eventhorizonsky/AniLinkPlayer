@@ -350,10 +350,9 @@ class _HomePageState extends State<HomePage> {
       child: Row(
         children: [
           const Expanded(child: _SiteTitleButton()),
-          AppIconButton(
-            variant: M3EIconButtonVariant.standard,
+          AppTopBarIcon(
             onPressed: () => unawaited(_openDiscover()),
-            icon: const Icon(M3EIcons.search_rounded),
+            icon: M3EIcons.search_rounded,
             tooltip: '搜索与发现',
           ),
           _UnreadBellButton(
@@ -779,14 +778,11 @@ class _UnreadBellButton extends StatelessWidget {
         return AppBadge(
           count: unread > 0 ? unread : null,
           maxCount: 99,
-          child: AppIconButton(
-            variant: M3EIconButtonVariant.standard,
+          child: AppTopBarIcon(
             onPressed: onTap,
-            icon: Icon(
-              unread > 0
-                  ? M3EIcons.notifications_rounded
-                  : M3EIcons.notifications_none_rounded,
-            ),
+            icon: unread > 0
+                ? M3EIcons.notifications_rounded
+                : M3EIcons.notifications_none_rounded,
             tooltip: unread > 0 ? '$unread 条未读消息' : '消息中心',
           ),
         );

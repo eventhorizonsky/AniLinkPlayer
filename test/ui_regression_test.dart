@@ -4,6 +4,7 @@ import 'package:anilink_player_demo/data/update_service.dart';
 import 'package:anilink_player_demo/design/app_controls.dart';
 import 'package:anilink_player_demo/theme.dart';
 import 'package:anilink_player_demo/widgets/update_dialog.dart';
+import 'package:anilink_player_demo/widgets/animated_tab_stack.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,4 +116,66 @@ void main() {
     expect(find.text('稍后'), findsOneWidget);
     expect(find.text('打开发布页'), findsOneWidget);
   });
+
+  testWidgets('根导航切换播放过渡并保留页面状态', (tester) async {
+    final index = ValueNotifier<int>(0);
+    addTearDown(index.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ValueListenableBuilder<int>(
+            valueListenable: index,
+            builder: (context, value, _) => AnimatedTabStack(
+              index: value,
+              children: const [
+                _CounterPage(key: ValueKey('page-a'), label: 'a'),
+                _CounterPage(key: ValueKey('page-b'), label: 'b'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('a:0'));
+    await tester.pump();
+    expect(find.text('a:1'), findsOneWidget);
+
+    index.value = 1;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    expect(find.text('a:1'), findsOneWidget);
+    expect(find.text('b:0'), findsOneWidget);
+
+    await tester.pumpAndSettle();
+    expect(find.text('a:1'), findsNothing);
+    expect(find.text('b:0'), findsOneWidget);
+
+    index.value = 0;
+    await tester.pumpAndSettle();
+    expect(find.text('a:1'), findsOneWidget);
+  });
+}
+
+class _CounterPage extends StatefulWidget {
+  const _CounterPage({super.key, required this.label});
+
+  final String label;
+
+  @override
+  State<_CounterPage> createState() => _CounterPageState();
+}
+
+class _CounterPageState extends State<_CounterPage> {
+  int _count = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: TextButton(
+        onPressed: () => setState(() => _count++),
+        child: Text('${widget.label}:$_count'),
+      ),
+    );
+  }
 }

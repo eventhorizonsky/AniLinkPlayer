@@ -596,16 +596,75 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   final double? toolbarHeight;
 
   @override
-  Size get preferredSize => Size.fromHeight(toolbarHeight ?? kToolbarHeight);
+  Size get preferredSize =>
+      Size.fromHeight(toolbarHeight ?? AppTopBarSpec.height);
 
   @override
   Widget build(BuildContext context) {
+    final effectiveTitle =
+        title ?? (titleText == null ? null : AppTopBarTitle(titleText!));
     return M3EAppBar.top(
-      titleText: titleText,
-      title: title,
+      title: effectiveTitle,
       actions: actions,
       automaticallyImplyLeading: automaticallyImplyLeading,
-      toolbarHeight: toolbarHeight,
+      toolbarHeight: toolbarHeight ?? AppTopBarSpec.height,
+    );
+  }
+}
+
+/// 顶栏的统一尺寸。
+///
+/// 与 M3EAppBar 的小号顶栏一致：内容区 64dp、标题 22sp/500、图标 24dp。
+/// 首页左上角的站点切换标题是特例，保持它自己的大标题与副标题布局。
+abstract final class AppTopBarSpec {
+  static const double height = 64;
+  static const double iconSize = 24;
+  static const double titleSize = 22;
+
+  static TextStyle titleStyle(ThemeData theme) {
+    return (theme.textTheme.titleLarge ?? const TextStyle()).copyWith(
+      fontSize: titleSize,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0,
+    );
+  }
+}
+
+class AppTopBarTitle extends StatelessWidget {
+  const AppTopBarTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTopBarSpec.titleStyle(Theme.of(context)),
+    );
+  }
+}
+
+class AppTopBarIcon extends StatelessWidget {
+  const AppTopBarIcon({
+    super.key,
+    required this.icon,
+    required this.onPressed,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppIconButton(
+      variant: M3EIconButtonVariant.standard,
+      onPressed: onPressed,
+      icon: Icon(icon, size: AppTopBarSpec.iconSize),
+      tooltip: tooltip,
     );
   }
 }

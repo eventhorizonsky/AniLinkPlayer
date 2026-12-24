@@ -112,10 +112,9 @@ class _DownloadsPageState extends State<DownloadsPage> {
     final size = windowSizeOf(context);
 
     final actions = <Widget>[
-      AppIconButton(
-        variant: M3EIconButtonVariant.standard,
+      AppTopBarIcon(
         onPressed: () => _showSettings(),
-        icon: const Icon(M3EIcons.tune_rounded, size: 20),
+        icon: M3EIcons.tune_rounded,
         tooltip: '缓存设置',
       ),
       const SizedBox(width: 4),
