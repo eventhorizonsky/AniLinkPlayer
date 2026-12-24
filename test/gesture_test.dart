@@ -1,6 +1,7 @@
 import 'package:anilink_player_demo/data/player_settings.dart';
 import 'package:anilink_player_demo/widgets/player_gesture.dart';
-import 'package:flutter/material.dart';
+import 'package:anilink_player_demo/widgets/player_seek_bar.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget host(Widget child) {
@@ -248,23 +249,29 @@ void main() {
       expect(events, isEmpty);
     });
 
-    testWidgets('横向拖动按「整屏=全片」映射换算目标位置', (tester) async {
+    testWidgets('横向拖动按「整屏=90 秒」映射换算目标位置', (tester) async {
       Duration? committed;
+      Duration? previewed;
+      var started = 0;
+      var ended = 0;
       await tester.pumpWidget(
         host(
           PlayerGestureLayer(
             position: const Duration(minutes: 10),
             duration: const Duration(minutes: 20),
             onGesture: (_) {},
+            onSeekStart: () => started++,
+            onSeekPreview: (target) => previewed = target,
             onSeekCommit: (target) => committed = target,
+            onSeekEnd: () => ended++,
             child: const SizedBox(width: 400, height: 400),
           ),
         ),
       );
 
-      // 向右拖半个屏宽 ≈ 前进一半时长（10 分钟）→ 约 20 分钟处。
-      // 注意 Flutter 会先吞掉 kTouchSlop(18px) 才开始派发拖动事件，
-      // 所以实际位移小于 200px，断言用容差而不是精确值。
+      // 向右拖半个屏宽 ≈ 前进 45 秒（一屏 90 秒）。
+      // Flutter 会先吞掉 kTouchSlop(18px) 才开始派发拖动事件，
+      // 所以实际位移略小于 200px，断言用容差而不是精确值。
       await tester.drag(find.byType(PlayerGestureLayer), const Offset(200, 0));
       await tester.pumpAndSettle();
 
@@ -272,9 +279,12 @@ void main() {
       final seconds = committed!.inSeconds;
       expect(
         seconds,
-        closeTo(20 * 60, 60),
-        reason: '半屏拖动应约为全片一半的偏移（允许 touch slop 造成的误差）',
+        closeTo(10 * 60 + 45, 10),
+        reason: '半屏拖动应约为 45 秒（一屏 90 秒），允许 touch slop 误差',
       );
+      expect(previewed, isNotNull);
+      expect(started, greaterThan(0));
+      expect(ended, greaterThan(0));
     });
 
     testWidgets('关掉横向拖动后不再派发 seek', (tester) async {
@@ -320,5 +330,27 @@ void main() {
         expect(settings.doubleTapAt(x), DoubleTapAction.playPause);
       }
     });
+  });
+
+  testWidgets('手势快进预览时进度条显示目标时间气泡', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 300,
+              child: PlayerSeekBar(
+                position: const Duration(minutes: 1),
+                duration: const Duration(minutes: 10),
+                buffered: Duration.zero,
+                previewPosition: const Duration(minutes: 5),
+                onSeek: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('5:00'), findsOneWidget);
   });
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../data/player_settings.dart';
 
@@ -42,8 +43,10 @@ class PlayerGestureLayer extends StatefulWidget {
     super.key,
     required this.child,
     required this.onGesture,
+    this.onSeekStart,
     this.onSeekPreview,
     this.onSeekCommit,
+    this.onSeekEnd,
     this.onVerticalStart,
     this.onVerticalUpdate,
     this.onVerticalEnd,
@@ -57,11 +60,17 @@ class PlayerGestureLayer extends StatefulWidget {
   final Widget child;
   final ValueChanged<PlayerGestureEvent> onGesture;
 
+  /// 横向拖动开始（用于强制显示底部进度条）。
+  final VoidCallback? onSeekStart;
+
   /// 横向拖动中回调（用于显示「快进到 12:34」预览）。
   final ValueChanged<Duration>? onSeekPreview;
 
   /// 松手时回调最终目标位置（真正执行 seek）。
   final ValueChanged<Duration>? onSeekCommit;
+
+  /// 横向拖动结束/取消（无论是否真的执行了 seek 都会回调一次）。
+  final VoidCallback? onSeekEnd;
 
   /// 纵向拖动开始。[bool] 表示是否在**左半屏**（左=亮度，右=音量）。
   final ValueChanged<bool>? onVerticalStart;
@@ -98,11 +107,12 @@ class PlayerGestureLayer extends StatefulWidget {
 class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   static const Duration _doubleTapWindow = Duration(milliseconds: 280);
 
-  /// 横向拖动多长像素换算成整屏时长。
+  /// 一屏宽度对应的快进/快退秒数。
   ///
-  /// 用「整屏宽度 ≈ 视频总时长」的手感：拖过屏幕一半就是跳一半，
-  /// 与进度条的心理模型一致，比「每秒多少像素」更好预判。
-  static const double _seekSensitivity = 1.0;
+  /// 之前按「整屏 = 全片时长」映射，两小时电影拖半屏就是跳一小时，
+  /// 区间太大、几乎没法精细定位。现在固定为一屏 90 秒：拖过半屏 ≈ 45 秒，
+  /// 与常见播放器的滑动快进手感一致；最终仍会 clamp 到 0..总时长。
+  static const double _seekSecondsPerScreen = 90.0;
 
   Offset? _lastTapPosition;
   DateTime? _lastTapTime;
@@ -209,6 +219,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
     // 若每帧都用最新位置当基准，手指会「追不上」预览值。
     _dragStart = widget.position;
     _dragDuration = widget.duration;
+    widget.onSeekStart?.call();
   }
 
   void _handleHorizontalDragUpdate(DragUpdateDetails details) {
@@ -229,16 +240,26 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
 
     if (dx == null || start == null) return;
     // 一次轻触拖动（含手势识别容差）不该触发跳转。
-    if (dx.abs() < 12) return;
+    if (dx.abs() < 12) {
+      widget.onSeekEnd?.call();
+      return;
+    }
 
     final target = _targetFromDrag(dx, start, duration);
     if (target != null) widget.onSeekCommit?.call(target);
+    widget.onSeekEnd?.call();
+  }
+
+  void _handleHorizontalDragCancel() {
+    _dragDx = null;
+    _dragStart = null;
+    _dragDuration = Duration.zero;
+    widget.onSeekEnd?.call();
   }
 
   /// 把横向累积位移换算成目标播放位置。
   ///
-  /// 用「整屏宽度 = 全片时长」的映射，与进度条的心理模型一致：
-  /// 拖过一半屏就是跳到片中，比「每秒多少像素」更好预判。
+  /// 整屏宽度 = [_seekSecondsPerScreen]（默认 90 秒），再按起播位置加减。
   Duration? _targetFromDrag(double dx, Duration? start, Duration total) {
     if (start == null || total <= Duration.zero) return null;
 
@@ -246,7 +267,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
     final width = box is RenderBox && box.hasSize ? box.size.width : 0.0;
     if (width <= 0) return null;
 
-    final seconds = (dx / width) * total.inSeconds * _seekSensitivity;
+    final seconds = (dx / width) * _seekSecondsPerScreen;
     var target = start + Duration(seconds: seconds.round());
     if (target < Duration.zero) target = Duration.zero;
     if (target > total) target = total;
@@ -316,6 +337,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
       onHorizontalDragStart: seekEnabled ? _handleHorizontalDragStart : null,
       onHorizontalDragUpdate: seekEnabled ? _handleHorizontalDragUpdate : null,
       onHorizontalDragEnd: seekEnabled ? _handleHorizontalDragEnd : null,
+      onHorizontalDragCancel: seekEnabled ? _handleHorizontalDragCancel : null,
       // 纵向：左半屏调亮度、右半屏调音量（各自有开关）。
       //
       // 之前这一路**根本没接**——文档写了「左/右侧纵向拖动 → 亮度/音量」，
@@ -367,7 +389,7 @@ class PlayerHudState extends State<PlayerHud>
   );
 
   String _text = '';
-  IconData _icon = Icons.play_arrow_rounded;
+  IconData _icon = M3EIcons.play_arrow_rounded;
   int _ticket = 0;
   Timer? _hideTimer;
 
@@ -378,7 +400,7 @@ class PlayerHudState extends State<PlayerHud>
   /// 显示一条提示，[duration] 后自动淡出。
   void show(
     String text, {
-    IconData icon = Icons.play_arrow_rounded,
+    IconData icon = M3EIcons.play_arrow_rounded,
     Duration duration = const Duration(milliseconds: 900),
   }) {
     if (!mounted) return;
@@ -405,7 +427,7 @@ class PlayerHudState extends State<PlayerHud>
   /// 长按加速这类「按住持续显示」的提示。
   void showPersistent(
     String text, {
-    IconData icon = Icons.fast_forward_rounded,
+    IconData icon = M3EIcons.fast_forward_rounded,
   }) {
     if (!mounted) return;
     ++_ticket;

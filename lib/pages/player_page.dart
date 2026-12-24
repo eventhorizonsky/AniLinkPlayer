@@ -3,7 +3,11 @@ import 'dart:io';
 
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/app_tappable.dart';
+
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
@@ -24,6 +28,7 @@ import '../data/settings_store.dart';
 import '../data/system_channel.dart';
 import '../utils/diag_log.dart';
 import '../design/app_sheet.dart';
+import '../design/app_snackbar.dart';
 import '../models/anime_detail.dart';
 import '../models/anime_item.dart';
 import '../models/bangumi_comment.dart';
@@ -159,6 +164,9 @@ class _PlayerPageState extends State<PlayerPage>
 
   // ---- UI 状态 ----
   bool _controlsVisible = true;
+
+  /// 手势横向快进/快退中的目标位置；非 null 时底部进度条按它预览。
+  Duration? _seekPreview;
   bool _danmakuLoading = false;
   String? _danmakuError;
   bool _disposed = false;
@@ -520,6 +528,31 @@ class _PlayerPageState extends State<PlayerPage>
     // 「已看」标记也以服务端播放历史为准：本地 `ProgressStore` 只知道
     // 这台设备看过什么，换机/清数据后整季会全部变回「未看」。
     unawaited(_refreshWatchedFromServer(episodes));
+    unawaited(_refreshBangumiWatched(episodes));
+  }
+
+  /// 拉取当前 Bangumi 账号已标记「看过」的集数，并映射到本地剧集 id。
+  ///
+  /// 与本地播放历史推断出的 `_watchedEpisodeIds` 取并集：Bangumi 上的
+  /// 观看记录是跨设备的，客户端换机后也能看到「看过」标记。
+  Future<void> _refreshBangumiWatched(List<EpisodeItem> episodes) async {
+    if (_disposed || episodes.isEmpty) return;
+    final animeId = widget.item.animeId;
+    if (animeId == null) return;
+    if (!AppScope.of(context).auth.value.isLoggedIn) return;
+    final watched = await _api.fetchAnimeWatchedEpisodes(animeId);
+    if (_disposed || !mounted || watched == null) return;
+    final ids = <String>{
+      for (final episode in episodes)
+        if (watched.contains(
+          AniLinkApi.episodeNumberFrom(episode.episodeTitle),
+        ))
+          episode.id,
+    };
+    if (ids.isEmpty) return;
+    final merged = <String>{..._watchedEpisodeIds, ...ids};
+    if (setEquals(merged, _watchedEpisodeIds)) return;
+    setState(() => _watchedEpisodeIds = merged);
   }
 
   /// 用服务端播放历史重建「已看」集合。
@@ -786,13 +819,13 @@ class _PlayerPageState extends State<PlayerPage>
         _subtitleOffsetSeconds = offsetMs / 1000.0;
       });
       if (announce) {
-        _showHud('字幕：${track.trackName}', icon: Icons.subtitles_rounded);
+        _showHud('字幕：${track.trackName}', icon: M3EIcons.subtitles_rounded);
       } else {
         _showHud(
           offsetMs == 0
               ? '字幕偏移 0.0s'
               : '字幕偏移 ${offsetMs > 0 ? '+' : ''}${(offsetMs / 1000).toStringAsFixed(1)}s',
-          icon: Icons.subtitles_rounded,
+          icon: M3EIcons.subtitles_rounded,
         );
       }
     } on Object catch (error) {
@@ -997,7 +1030,7 @@ class _PlayerPageState extends State<PlayerPage>
 
     // 剧集表来自缓存、而这一集又没有本地文件：点了只会黑屏。
     if (_episodesFromCacheOnly && _localVideoFor(episode.id) == null) {
-      _showHud('该集未缓存', icon: Icons.cloud_off_rounded);
+      _showHud('该集未缓存', icon: M3EIcons.cloud_off_rounded);
       return;
     }
 
@@ -1065,7 +1098,7 @@ class _PlayerPageState extends State<PlayerPage>
   Future<void> _playNextEpisode() async {
     final next = _nextEpisode();
     if (next == null) {
-      _showHud('已经是最后一集', icon: Icons.info_outline_rounded);
+      _showHud('已经是最后一集', icon: M3EIcons.info_outline_rounded);
       return;
     }
     await _switchEpisode(next);
@@ -1103,9 +1136,7 @@ class _PlayerPageState extends State<PlayerPage>
       return;
     }
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppSnackBar(context, message: message);
   }
 
   /// 进行中的网络恢复；用它去重——mpv 一次断流会连报好几条错误。
@@ -1143,14 +1174,12 @@ class _PlayerPageState extends State<PlayerPage>
 
   void _onNetworkErrorNotice(String message) {
     if (!mounted || _disposed) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppSnackBar(context, message: message);
   }
 
   void _showHud(
     String text, {
-    IconData icon = Icons.play_arrow_rounded,
+    IconData icon = M3EIcons.play_arrow_rounded,
     Duration duration = const Duration(milliseconds: 900),
   }) {
     _hudStateKey.currentState?.show(text, icon: icon, duration: duration);
@@ -1223,19 +1252,19 @@ class _PlayerPageState extends State<PlayerPage>
         final playing = _controller.playing.value;
         _showHud(
           playing ? '播放' : '暂停',
-          icon: playing ? Icons.play_arrow_rounded : Icons.pause_rounded,
+          icon: playing ? M3EIcons.play_arrow_rounded : M3EIcons.pause_rounded,
           duration: const Duration(milliseconds: 600),
         );
       case DoubleTapAction.seekForward:
         final seconds = player.seekForwardSeconds;
         await _controller.seekBy(Duration(seconds: seconds));
         _resetDanmakuForSeek();
-        _showHud('前进 $seconds 秒', icon: Icons.forward_10_rounded);
+        _showHud('前进 $seconds 秒', icon: M3EIcons.forward_10_rounded);
       case DoubleTapAction.seekBackward:
         final seconds = player.seekBackwardSeconds;
         await _controller.seekBy(Duration(seconds: -seconds));
         _resetDanmakuForSeek();
-        _showHud('后退 $seconds 秒', icon: Icons.replay_10_rounded);
+        _showHud('后退 $seconds 秒', icon: M3EIcons.replay_10_rounded);
       case DoubleTapAction.none:
         break;
     }
@@ -1249,7 +1278,7 @@ class _PlayerPageState extends State<PlayerPage>
     await _controller.setRate(speed);
     _hudStateKey.currentState?.showPersistent(
       '${speed.toStringAsFixed(1)}x 快进中',
-      icon: Icons.fast_forward_rounded,
+      icon: M3EIcons.fast_forward_rounded,
     );
   }
 
@@ -1266,6 +1295,34 @@ class _PlayerPageState extends State<PlayerPage>
   Future<void> _onSeek(Duration target) async {
     await _controller.seek(target);
     _resetDanmakuForSeek();
+  }
+
+  /// 横向拖动开始：强制显示控制栏，让底部进度条可见。
+  void _onSeekPreviewStart() {
+    _controlsHideTimer?.cancel();
+    if (!_controlsVisible) {
+      setState(() => _controlsVisible = true);
+    }
+  }
+
+  /// 横向拖动中：同步底部进度条与时间气泡到目标位置。
+  void _onSeekPreviewUpdate(Duration target) {
+    if (_seekPreview != target) {
+      setState(() => _seekPreview = target);
+    }
+    _showHud(
+      _formatDuration(target),
+      icon: M3EIcons.fast_forward_rounded,
+      duration: const Duration(milliseconds: 500),
+    );
+  }
+
+  /// 横向拖动结束/取消：清除预览并恢复控制栏自动隐藏。
+  void _onSeekPreviewEnd() {
+    if (_seekPreview != null) {
+      setState(() => _seekPreview = null);
+    }
+    _scheduleControlsHide();
   }
 
   /// 进入/退出全屏。
@@ -1298,29 +1355,12 @@ class _PlayerPageState extends State<PlayerPage>
     }
   }
 
-  /// 详情 / 评论 / 分集 的 MD3 Tab 控制器。
-  ///
-  /// 自己维护 int 的做法（上一版）做不出两件事：
-  /// * 指示器**跟着手指滑**的过渡态——那必须由 [TabController] 驱动；
-  /// * 左右滑动切 Tab 的位移动画。
-  late final TabController _tabController = TabController(
-    length: 3,
-    vsync: this,
-  )..addListener(_onTabControllerChanged);
-
-  void _onTabControllerChanged() {
-    if (_tabController.indexIsChanging) return;
-    final next = _tabController.index;
-    if (next == _tabIndex) return;
-    _onTabChanged(next);
-  }
-
   /// 手势切 Tab（左滑→下一个，右滑→上一个）。
   void _swipeTabs(double velocity) {
     if (velocity.abs() < 260) return;
     final next = (_tabIndex + (velocity < 0 ? 1 : -1)).clamp(0, 2);
     if (next == _tabIndex) return;
-    _tabController.animateTo(next);
+    _onTabChanged(next);
   }
 
   /// 打开「字幕与音轨」面板。
@@ -1633,7 +1673,7 @@ class _PlayerPageState extends State<PlayerPage>
     );
 
     if (_disposed || !mounted) return;
-    _showHud('设置已应用', icon: Icons.check_circle_rounded);
+    _showHud('设置已应用', icon: M3EIcons.check_circle_rounded);
   }
 
   /// 把设置变更应用到正在运行的播放器。
@@ -1650,7 +1690,7 @@ class _PlayerPageState extends State<PlayerPage>
         before.useLibass != after.useLibass ||
         before.gpuNextRendering != after.gpuNextRendering;
     if (needsRestart) {
-      _showHud('该项需重新进入播放页后生效', icon: Icons.info_outline_rounded);
+      _showHud('该项需重新进入播放页后生效', icon: M3EIcons.info_outline_rounded);
     }
   }
 
@@ -1744,7 +1784,7 @@ class _PlayerPageState extends State<PlayerPage>
   Future<bool> _sendDanmakuFromBar(String text, Color color) async {
     final episodeId = _current.episodeId;
     if (episodeId == null) {
-      _showHud('该剧集未匹配弹幕库，无法发送', icon: Icons.info_outline_rounded);
+      _showHud('该剧集未匹配弹幕库，无法发送', icon: M3EIcons.info_outline_rounded);
       return false;
     }
 
@@ -1766,7 +1806,7 @@ class _PlayerPageState extends State<PlayerPage>
         episodeTitle: _current.episodeTitle,
       );
       if (ok && mounted) {
-        _showHud('弹幕已发送', icon: Icons.check_circle_rounded);
+        _showHud('弹幕已发送', icon: M3EIcons.check_circle_rounded);
       }
       return ok;
     } on Object catch (error) {
@@ -1880,6 +1920,16 @@ class _PlayerPageState extends State<PlayerPage>
     final episodeNumber = AniLinkApi.episodeNumberFrom(current.episodeTitle);
     final numericAnimeId = animeId;
 
+    // 播放到完成阈值时立即本地标记「看过」，不等 Bangumi 异步写入完成。
+    if (completed &&
+        episodeNumber != null &&
+        mounted &&
+        !_watchedEpisodeIds.contains(current.id)) {
+      setState(() {
+        _watchedEpisodeIds = {..._watchedEpisodeIds, current.id};
+      });
+    }
+
     await reporter.report(
       PendingProgress(
         videoId: mediaId,
@@ -1977,7 +2027,7 @@ class _PlayerPageState extends State<PlayerPage>
     final ok = await _controller.reconnect(at: at);
     if (!mounted || _disposed) return;
     if (!ok) {
-      _showHud('重新连接失败', icon: Icons.wifi_off_rounded);
+      _showHud('重新连接失败', icon: M3EIcons.wifi_off_rounded);
       return;
     }
 
@@ -1990,7 +2040,7 @@ class _PlayerPageState extends State<PlayerPage>
     if (!wasPlaying) await _controller.pause();
     _showHud(
       '已重新连接',
-      icon: Icons.wifi_protected_setup_rounded,
+      icon: M3EIcons.wifi_protected_setup_rounded,
       duration: const Duration(milliseconds: 900),
     );
   }
@@ -2050,10 +2100,6 @@ class _PlayerPageState extends State<PlayerPage>
   void dispose() {
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
-    _tabController
-      ..removeListener(_onTabControllerChanged)
-      ..dispose();
-
     _controlsHideTimer?.cancel();
     _progressSaveTimer?.cancel();
     _dispatchTimer?.cancel();
@@ -2237,8 +2283,8 @@ class _PlayerPageState extends State<PlayerPage>
                           ),
                         ),
                       ),
-                      VerticalDivider(
-                        width: 1,
+                      M3EDivider(
+                        axis: M3EDividerAxis.vertical,
                         thickness: 1,
                         color: Theme.of(context).dividerColor,
                       ),
@@ -2346,7 +2392,10 @@ class _PlayerPageState extends State<PlayerPage>
                   child: SizedBox(
                     width: 30,
                     height: 30,
-                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                    child: M3EProgressIndicator.circular(
+                      size: 30,
+                      strokeWidth: 2.4,
+                    ),
                   ),
                 ),
               ),
@@ -2362,7 +2411,7 @@ class _PlayerPageState extends State<PlayerPage>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
-                          Icons.error_outline_rounded,
+                          M3EIcons.error_outline_rounded,
                           color: Colors.white,
                           size: 36,
                         ),
@@ -2387,7 +2436,7 @@ class _PlayerPageState extends State<PlayerPage>
                           ),
                         ),
                         const SizedBox(height: 16),
-                        FilledButton(
+                        M3EButton.filled(
                           onPressed: () => unawaited(_retryInitialize()),
                           child: const Text('重试'),
                         ),
@@ -2437,7 +2486,7 @@ class _PlayerPageState extends State<PlayerPage>
             child: SizedBox(
               width: 28,
               height: 28,
-              child: CircularProgressIndicator(strokeWidth: 2.2),
+              child: M3EProgressIndicator.circular(size: 28, strokeWidth: 2.2),
             ),
           );
         }
@@ -2506,12 +2555,10 @@ class _PlayerPageState extends State<PlayerPage>
       position: _controller.position.value,
       duration: _controller.duration.value,
       onGesture: (event) => unawaited(_onGesture(event)),
-      onSeekPreview: (target) => _showHud(
-        _formatDuration(target),
-        icon: Icons.fast_forward_rounded,
-        duration: const Duration(milliseconds: 500),
-      ),
+      onSeekStart: _onSeekPreviewStart,
+      onSeekPreview: _onSeekPreviewUpdate,
       onSeekCommit: (target) => unawaited(_onSeek(target)),
+      onSeekEnd: _onSeekPreviewEnd,
       onVerticalStart: _onVerticalStart,
       onVerticalUpdate: _onVerticalUpdate,
       onVerticalEnd: _onVerticalEnd,
@@ -2551,7 +2598,7 @@ class _PlayerPageState extends State<PlayerPage>
     unawaited(_controller.setRate(next));
     _hudStateKey.currentState?.showPersistent(
       '${next.toStringAsFixed(2)}x',
-      icon: Icons.speed_rounded,
+      icon: M3EIcons.speed_rounded,
     );
   }
 
@@ -2576,7 +2623,7 @@ class _PlayerPageState extends State<PlayerPage>
       unawaited(SystemChannel.setBrightness(next));
       _showHud(
         '亮度 ${(next * 100).round()}%',
-        icon: Icons.brightness_6_rounded,
+        icon: M3EIcons.brightness_6_rounded,
         duration: const Duration(milliseconds: 1600),
       );
       return;
@@ -2591,7 +2638,9 @@ class _PlayerPageState extends State<PlayerPage>
     unawaited(SystemChannel.setSystemVolume(next));
     _showHud(
       next <= 0 ? '静音' : '音量 ${(next * 100).round()}%',
-      icon: next <= 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+      icon: next <= 0
+          ? M3EIcons.volume_off_rounded
+          : M3EIcons.volume_up_rounded,
       duration: const Duration(milliseconds: 1600),
     );
   }
@@ -2687,10 +2736,10 @@ class _PlayerPageState extends State<PlayerPage>
           children: [
             Icon(
               battery.charging
-                  ? Icons.battery_charging_full_rounded
+                  ? M3EIcons.battery_charging_full_rounded
                   : low
-                  ? Icons.battery_alert_rounded
-                  : Icons.battery_full_rounded,
+                  ? M3EIcons.battery_alert_rounded
+                  : M3EIcons.battery_full_rounded,
               size: 14,
               color: color,
             ),
@@ -2773,7 +2822,7 @@ class _PlayerPageState extends State<PlayerPage>
       if (player.autoSkipIntro) {
         _introSkipped = true;
         unawaited(_onSeek(intro));
-        _showHud('已跳过片头', icon: Icons.skip_next_rounded);
+        _showHud('已跳过片头', icon: M3EIcons.skip_next_rounded);
         return;
       }
       introButton = player.showSkipIntroButton;
@@ -2833,7 +2882,7 @@ class _PlayerPageState extends State<PlayerPage>
             if (_showNextEpisode)
               _playbackChip(
                 label: '下一集 · $remainingSeconds 秒',
-                icon: Icons.skip_next_rounded,
+                icon: M3EIcons.skip_next_rounded,
                 onTap: () => unawaited(_playNextEpisode()),
                 onCancel: () {
                   setState(() {
@@ -2846,7 +2895,7 @@ class _PlayerPageState extends State<PlayerPage>
               const SizedBox(height: 8),
               _playbackChip(
                 label: '跳过片头',
-                icon: Icons.fast_forward_rounded,
+                icon: M3EIcons.fast_forward_rounded,
                 onTap: () {
                   setState(() => _showIntroButton = false);
                   unawaited(
@@ -2875,7 +2924,7 @@ class _PlayerPageState extends State<PlayerPage>
     return Material(
       color: Colors.black.withValues(alpha: 0.72),
       shape: const StadiumBorder(),
-      child: InkWell(
+      child: AppTappable(
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
@@ -2894,14 +2943,13 @@ class _PlayerPageState extends State<PlayerPage>
                 ),
               ),
               if (onCancel != null)
-                IconButton(
+                M3EIconButton(
+                  variant: M3EIconButtonVariant.standard,
+                  size: M3EIconButtonSize.xs,
                   onPressed: onCancel,
-                  icon: const Icon(Icons.close_rounded, size: 15),
-                  color: Colors.white70,
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 30,
-                    height: 30,
+                  icon: const Icon(M3EIcons.close_rounded, size: 15),
+                  decoration: const M3EIconButtonDecoration(
+                    foregroundColor: WidgetStatePropertyAll(Colors.white70),
                   ),
                   tooltip: '取消自动播放',
                 ),
@@ -2935,7 +2983,7 @@ class _PlayerPageState extends State<PlayerPage>
     if (!_settingsStore.value.player.showChapterButton) return const [];
     return [
       _compactIconButton(
-        icon: Icons.bookmarks_outlined,
+        icon: M3EIcons.bookmarks_outlined,
         tooltip: '章节（${_chapters.length}）',
         size: 19,
         onTap: () => unawaited(_openChapterSheet()),
@@ -2953,9 +3001,9 @@ class _PlayerPageState extends State<PlayerPage>
           shrinkWrap: true,
           children: [
             for (var i = 0; i < _chapters.length; i++)
-              ListTile(
-                leading: const Icon(Icons.bookmark_border_rounded, size: 20),
-                title: Text(_chapters[i].displayLabel),
+              M3EListItem(
+                leading: const Icon(M3EIcons.bookmark_border_rounded, size: 20),
+                headline: _chapters[i].displayLabel,
                 trailing: Text(_formatDuration(_chapters[i].time)),
                 onTap: () => Navigator.of(sheetContext).pop(i),
               ),
@@ -3069,10 +3117,13 @@ class _PlayerPageState extends State<PlayerPage>
       ),
       child: Row(
         children: [
-          IconButton(
+          M3EIconButton(
+            variant: M3EIconButtonVariant.standard,
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back_rounded, size: 22),
-            visualDensity: VisualDensity.compact,
+            icon: const Icon(M3EIcons.arrow_back_rounded, size: 22),
+            decoration: const M3EIconButtonDecoration(
+              foregroundColor: WidgetStatePropertyAll(Colors.white),
+            ),
             tooltip: '返回',
           ),
           Expanded(
@@ -3147,24 +3198,16 @@ class _PlayerPageState extends State<PlayerPage>
 
     if (widget.item.animeId == null && _detail == null) return column;
 
-    return Tooltip(
+    return M3ETooltip(
       message: '查看完整详情',
-      child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => unawaited(_openDetailPage()),
-        borderRadius: BorderRadius.circular(8),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(2, 3, 2, 3),
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(child: column),
-              const SizedBox(width: 2),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 17,
-                color: Colors.white.withValues(alpha: 0.72),
-              ),
-            ],
+            children: [Flexible(child: column)],
           ),
         ),
       ),
@@ -3179,10 +3222,10 @@ class _PlayerPageState extends State<PlayerPage>
         final color = hardware
             ? const Color(0xFF7FE3C4)
             : const Color(0xFFFFB86B);
-        return Tooltip(
+        return M3ETooltip(
           message: hardware ? '硬件解码' : '软件解码',
           child: Icon(
-            hardware ? Icons.bolt_rounded : Icons.memory_rounded,
+            hardware ? M3EIcons.bolt_rounded : M3EIcons.memory_rounded,
             size: 15,
             color: color,
           ),
@@ -3223,6 +3266,7 @@ class _PlayerPageState extends State<PlayerPage>
                         buffered: buffered,
                         density: _density,
                         barHeight: 28,
+                        previewPosition: _seekPreview,
                         onSeek: (target) => unawaited(_onSeek(target)),
                         onSeekStart: () => _controlsHideTimer?.cancel(),
                         onSeekEnd: _scheduleControlsHide,
@@ -3241,8 +3285,8 @@ class _PlayerPageState extends State<PlayerPage>
                 builder: (context, playing, _) {
                   return _compactIconButton(
                     icon: playing
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
+                        ? M3EIcons.pause_rounded
+                        : M3EIcons.play_arrow_rounded,
                     tooltip: playing ? '暂停' : '播放',
                     size: 26,
                     onTap: () => unawaited(_controller.playOrPause()),
@@ -3251,7 +3295,7 @@ class _PlayerPageState extends State<PlayerPage>
               ),
               // 下一集（小窗也保留，方便连着看）
               _compactIconButton(
-                icon: Icons.skip_next_rounded,
+                icon: M3EIcons.skip_next_rounded,
                 tooltip: '下一集',
                 size: 23,
                 onTap: () => unawaited(_playNextEpisode()),
@@ -3264,7 +3308,7 @@ class _PlayerPageState extends State<PlayerPage>
                     valueListenable: _controller.duration,
                     builder: (context, duration, _) {
                       return Text(
-                        '${_formatDuration(position)} / '
+                        '${_formatDuration(_seekPreview ?? position)} / '
                         '${_formatDuration(duration)}',
                         style: TextStyle(
                           fontSize: 11,
@@ -3280,10 +3324,9 @@ class _PlayerPageState extends State<PlayerPage>
               if (_danmakuLoading)
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 6),
-                  child: SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(strokeWidth: 1.6),
+                  child: M3EProgressIndicator.circular(
+                    size: 12,
+                    strokeWidth: 1.6,
                   ),
                 ),
               // 字幕与音轨入口（第 6 项）：切字幕要看画面确认，
@@ -3291,7 +3334,7 @@ class _PlayerPageState extends State<PlayerPage>
               // 竖屏小窗下用户找不到字幕切换入口。
               ..._chapterButtons(),
               _compactIconButton(
-                icon: Icons.closed_caption_rounded,
+                icon: M3EIcons.closed_caption_rounded,
                 tooltip: '字幕与音轨',
                 size: 19,
                 onTap: () => unawaited(_openTrackPanel()),
@@ -3300,21 +3343,21 @@ class _PlayerPageState extends State<PlayerPage>
               // 长按则是快捷开关，两个动作不互相抢占。
               _compactIconButton(
                 icon: settings.danmaku.enabled
-                    ? Icons.subtitles_rounded
-                    : Icons.subtitles_off_rounded,
+                    ? M3EIcons.subtitles_rounded
+                    : M3EIcons.subtitles_off_rounded,
                 tooltip: '弹幕设置',
                 size: 19,
                 color: settings.danmaku.enabled ? null : Colors.white54,
                 onTap: () => unawaited(_openDanmakuSettings()),
               ),
               _compactIconButton(
-                icon: Icons.tune_rounded,
+                icon: M3EIcons.tune_rounded,
                 tooltip: '播放器设置',
                 size: 19,
                 onTap: () => unawaited(_openPlayerSettingsDrawer()),
               ),
               _compactIconButton(
-                icon: Icons.fullscreen_rounded,
+                icon: M3EIcons.fullscreen_rounded,
                 tooltip: '全屏',
                 size: 20,
                 onTap: () => unawaited(_setFullscreen(true)),
@@ -3372,10 +3415,14 @@ class _PlayerPageState extends State<PlayerPage>
       ),
       child: Row(
         children: [
-          IconButton(
+          M3EIconButton(
+            variant: M3EIconButtonVariant.standard,
             // 全屏下返回 = 退出全屏（由 PopScope + 这个按钮共同保证）。
             onPressed: () => unawaited(_setFullscreen(false)),
-            icon: const Icon(Icons.arrow_back_rounded),
+            icon: const Icon(M3EIcons.arrow_back_rounded),
+            decoration: const M3EIconButtonDecoration(
+              foregroundColor: WidgetStatePropertyAll(Colors.white),
+            ),
             tooltip: '退出全屏',
           ),
           Expanded(
@@ -3411,10 +3458,10 @@ class _PlayerPageState extends State<PlayerPage>
         final color = hardware
             ? const Color(0xFF7FE3C4)
             : const Color(0xFFFFB86B);
-        return Tooltip(
+        return M3ETooltip(
           message: '点击切换解码方式 · 长按查看诊断',
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () => unawaited(_onDecoderChipTap()),
             onLongPress: () => setState(() => _showStats = !_showStats),
             child: Container(
@@ -3429,7 +3476,7 @@ class _PlayerPageState extends State<PlayerPage>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    hardware ? Icons.bolt_rounded : Icons.memory_rounded,
+                    hardware ? M3EIcons.bolt_rounded : M3EIcons.memory_rounded,
                     size: 13,
                     color: color,
                   ),
@@ -3444,7 +3491,7 @@ class _PlayerPageState extends State<PlayerPage>
                   ),
                   const SizedBox(width: 2),
                   Icon(
-                    Icons.arrow_drop_down_rounded,
+                    M3EIcons.arrow_drop_down_rounded,
                     size: 14,
                     color: color.withValues(alpha: 0.8),
                   ),
@@ -3462,7 +3509,7 @@ class _PlayerPageState extends State<PlayerPage>
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         _roundButton(
-          icon: Icons.replay_10_rounded,
+          icon: M3EIcons.replay_10_rounded,
           size: 52,
           onTap: () async {
             await _controller.seekBy(const Duration(seconds: -10));
@@ -3478,10 +3525,9 @@ class _PlayerPageState extends State<PlayerPage>
                 width: 64,
                 height: 64,
                 child: Center(
-                  child: SizedBox(
-                    width: 26,
-                    height: 26,
-                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  child: M3EProgressIndicator.circular(
+                    size: 26,
+                    strokeWidth: 2.4,
                   ),
                 ),
               );
@@ -3491,8 +3537,8 @@ class _PlayerPageState extends State<PlayerPage>
               builder: (context, playing, _) {
                 return _roundButton(
                   icon: playing
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
+                      ? M3EIcons.pause_rounded
+                      : M3EIcons.play_arrow_rounded,
                   size: 64,
                   filled: true,
                   onTap: () => unawaited(_controller.playOrPause()),
@@ -3503,7 +3549,7 @@ class _PlayerPageState extends State<PlayerPage>
         ),
         const SizedBox(width: 24),
         _roundButton(
-          icon: Icons.forward_10_rounded,
+          icon: M3EIcons.forward_10_rounded,
           size: 52,
           onTap: () async {
             await _controller.seekBy(const Duration(seconds: 10));
@@ -3527,7 +3573,7 @@ class _PlayerPageState extends State<PlayerPage>
           : Colors.black.withValues(alpha: 0.38),
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: AppTappable(
         onTap: onTap,
         child: SizedBox(
           width: size,
@@ -3579,7 +3625,7 @@ class _PlayerPageState extends State<PlayerPage>
                     valueListenable: _controller.duration,
                     builder: (context, duration, _) {
                       return Text(
-                        '${_formatDuration(position)} / '
+                        '${_formatDuration(_seekPreview ?? position)} / '
                         '${_formatDuration(duration)}',
                         style: TextStyle(
                           fontSize: 12,
@@ -3595,15 +3641,14 @@ class _PlayerPageState extends State<PlayerPage>
               if (_danmakuLoading)
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 6),
-                  child: SizedBox(
-                    width: 13,
-                    height: 13,
-                    child: CircularProgressIndicator(strokeWidth: 1.7),
+                  child: M3EProgressIndicator.circular(
+                    size: 13,
+                    strokeWidth: 1.7,
                   ),
                 ),
               if (_danmakuError != null)
                 _compactIconButton(
-                  icon: Icons.error_outline_rounded,
+                  icon: M3EIcons.error_outline_rounded,
                   tooltip: '弹幕加载失败，点击重试',
                   color: Theme.of(context).colorScheme.error,
                   onTap: () => unawaited(_loadDanmaku(_api)),
@@ -3624,6 +3669,7 @@ class _PlayerPageState extends State<PlayerPage>
                         duration: duration,
                         buffered: buffered,
                         density: _density,
+                        previewPosition: _seekPreview,
                         onSeek: (target) => unawaited(_onSeek(target)),
                         onSeekStart: () => _controlsHideTimer?.cancel(),
                         onSeekEnd: _scheduleControlsHide,
@@ -3642,8 +3688,8 @@ class _PlayerPageState extends State<PlayerPage>
                 builder: (context, playing, _) {
                   return _compactIconButton(
                     icon: playing
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
+                        ? M3EIcons.pause_rounded
+                        : M3EIcons.play_arrow_rounded,
                     tooltip: playing ? '暂停' : '播放',
                     size: 26,
                     onTap: () => unawaited(_controller.playOrPause()),
@@ -3651,7 +3697,7 @@ class _PlayerPageState extends State<PlayerPage>
                 },
               ),
               _compactIconButton(
-                icon: Icons.skip_next_rounded,
+                icon: M3EIcons.skip_next_rounded,
                 tooltip: '下一集',
                 size: 23,
                 onTap: () => unawaited(_playNextEpisode()),
@@ -3677,25 +3723,25 @@ class _PlayerPageState extends State<PlayerPage>
               // （见 `_chapterButtonIfAny`）。
               ..._chapterButtons(),
               _compactIconButton(
-                icon: Icons.closed_caption_rounded,
+                icon: M3EIcons.closed_caption_rounded,
                 tooltip: '字幕与音轨',
                 onTap: () => unawaited(_openTrackPanel()),
               ),
               _compactIconButton(
                 icon: settings.danmaku.enabled
-                    ? Icons.subtitles_rounded
-                    : Icons.subtitles_off_rounded,
+                    ? M3EIcons.subtitles_rounded
+                    : M3EIcons.subtitles_off_rounded,
                 tooltip: '弹幕设置',
                 color: settings.danmaku.enabled ? null : Colors.white54,
                 onTap: () => unawaited(_openDanmakuSettings()),
               ),
               _compactIconButton(
-                icon: Icons.tune_rounded,
+                icon: M3EIcons.tune_rounded,
                 tooltip: '播放器设置',
                 onTap: () => unawaited(_openPlayerSettingsDrawer()),
               ),
               _compactIconButton(
-                icon: Icons.insights_rounded,
+                icon: M3EIcons.insights_rounded,
                 tooltip: '解码与流畅度诊断',
                 color: _showStats
                     ? Theme.of(context).colorScheme.primary
@@ -3703,7 +3749,7 @@ class _PlayerPageState extends State<PlayerPage>
                 onTap: () => setState(() => _showStats = !_showStats),
               ),
               _compactIconButton(
-                icon: Icons.fullscreen_exit_rounded,
+                icon: M3EIcons.fullscreen_exit_rounded,
                 tooltip: '退出全屏',
                 onTap: () => unawaited(_setFullscreen(false)),
               ),
@@ -3724,16 +3770,14 @@ class _PlayerPageState extends State<PlayerPage>
     Color? color,
     double size = 21,
   }) {
-    return Tooltip(
-      message: tooltip,
-      child: InkResponse(
-        onTap: onTap,
-        radius: 22,
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Icon(icon, size: size, color: color ?? Colors.white),
-        ),
+    return M3EIconButton(
+      variant: M3EIconButtonVariant.standard,
+      size: M3EIconButtonSize.sm,
+      tooltip: tooltip,
+      onPressed: onTap,
+      icon: Icon(icon, size: size, color: color ?? Colors.white),
+      decoration: M3EIconButtonDecoration(
+        foregroundColor: WidgetStatePropertyAll(color ?? Colors.white),
       ),
     );
   }
@@ -3774,33 +3818,18 @@ class _PlayerPageState extends State<PlayerPage>
 
   Widget _buildTabArea(AppSettings settings) {
     final commentCount = _subjectComments.length + _episodeComments.length;
-    final theme = Theme.of(context);
 
     return Column(
       children: [
-        // MD3 文本型 TabBar：等分三格、贴底下划线、指示器随滑动同步位移。
-        TabBar(
-          controller: _tabController,
-          labelColor: theme.colorScheme.primary,
-          unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-          labelStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-          unselectedLabelStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
-          indicatorSize: TabBarIndicatorSize.label,
-          indicatorWeight: 3,
-          indicatorColor: theme.colorScheme.primary,
-          dividerColor: theme.dividerColor,
-          splashBorderRadius: BorderRadius.circular(8),
-          tabAlignment: TabAlignment.fill,
+        // M3E 文本型 Tabs：等分三格、expressive 指示器与选中动效。
+        M3ETabs(
+          selectedIndex: _tabIndex,
+          onTabSelected: _onTabChanged,
+          alignment: M3ETabsAlignment.fill,
           tabs: [
-            const Tab(text: '详情'),
-            Tab(text: commentCount > 0 ? '评论 $commentCount' : '评论'),
-            Tab(text: _episodes.isEmpty ? '分集' : '分集 ${_episodes.length}'),
+            const M3ETab(label: '详情'),
+            M3ETab(label: commentCount > 0 ? '评论 $commentCount' : '评论'),
+            M3ETab(label: _episodes.isEmpty ? '分集' : '分集 ${_episodes.length}'),
           ],
         ),
         Expanded(
@@ -3833,11 +3862,7 @@ class _PlayerPageState extends State<PlayerPage>
   Widget _detailTab() {
     if (_detailLoading) {
       return const Center(
-        child: SizedBox(
-          width: 26,
-          height: 26,
-          child: CircularProgressIndicator(strokeWidth: 2.2),
-        ),
+        child: M3EProgressIndicator.circular(size: 26, strokeWidth: 2.2),
       );
     }
     var detail = _detail;
@@ -3873,7 +3898,7 @@ class _PlayerPageState extends State<PlayerPage>
   Future<void> _openDetailPage() async {
     final animeId = widget.item.animeId ?? int.tryParse(_detail?.animeId ?? '');
     if (animeId == null) {
-      _showHud('该视频没有关联番剧，无法打开详情', icon: Icons.info_outline_rounded);
+      _showHud('该视频没有关联番剧，无法打开详情', icon: M3EIcons.info_outline_rounded);
       return;
     }
     // 播放中进详情页：先暂停，避免用户在详情页翻了半天回来发现已经播完一集。

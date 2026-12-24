@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 弹幕密度直方图数据。
 ///
@@ -67,6 +67,7 @@ class PlayerSeekBar extends StatefulWidget {
     this.onSeekStart,
     this.onSeekEnd,
     this.barHeight = 34,
+    this.previewPosition,
   });
 
   final Duration position;
@@ -77,6 +78,10 @@ class PlayerSeekBar extends StatefulWidget {
   final VoidCallback? onSeekStart;
   final VoidCallback? onSeekEnd;
   final double barHeight;
+
+  /// 手势快进/快退时的预览位置；非 null 时进度条按它绘制，并显示
+  /// 放大指示点与时间气泡（即使手指没有直接拖动进度条）。
+  final Duration? previewPosition;
 
   @override
   State<PlayerSeekBar> createState() => _PlayerSeekBarState();
@@ -92,7 +97,15 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
     return ratio.clamp(0.0, 1.0);
   }
 
-  double get _displayRatio => _dragRatio ?? _progress;
+  double? get _previewRatio {
+    final preview = widget.previewPosition;
+    if (preview == null) return null;
+    final total = widget.duration.inMilliseconds;
+    if (total <= 0) return 0;
+    return (preview.inMilliseconds / total).clamp(0.0, 1.0);
+  }
+
+  bool get _previewing => _dragRatio != null || _previewRatio != null;
 
   void _updateDrag(double localX, double width) {
     if (width <= 0) return;
@@ -194,24 +207,22 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                   height: widget.barHeight,
                   child: CustomPaint(
                     painter: _SeekBarPainter(
-                      progress: _displayRatio,
+                      progress: _dragRatio ?? _previewRatio ?? _progress,
                       buffered: widget.duration.inMilliseconds <= 0
                           ? 0
                           : (widget.buffered.inMilliseconds /
                                     widget.duration.inMilliseconds)
                                 .clamp(0.0, 1.0),
                       accent: accent,
-                      dragging: _dragRatio != null,
+                      dragging: _previewing,
                     ),
                   ),
                 ),
                 // 拖动时的时间气泡。
-                if (_dragRatio != null)
+                if (_previewing)
                   Positioned(
-                    left: (_displayRatio * width).clamp(
-                      0.0,
-                      math.max(0.0, width - 72),
-                    ),
+                    left: ((_dragRatio ?? _previewRatio ?? _progress) * width)
+                        .clamp(0.0, math.max(0.0, width - 72)),
                     // 气泡提到热力条上方，避免遮住密度与进度。
                     top: -26,
                     child: Container(
@@ -227,7 +238,10 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                         _formatDuration(
                           Duration(
                             milliseconds:
-                                (widget.duration.inMilliseconds * _displayRatio)
+                                (widget.duration.inMilliseconds *
+                                        (_dragRatio ??
+                                            _previewRatio ??
+                                            _progress))
                                     .round(),
                           ),
                         ),
