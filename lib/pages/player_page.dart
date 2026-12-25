@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/app_tappable.dart';
+import '../design/app_controls.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +36,7 @@ import '../models/anime_item.dart';
 import '../models/bangumi_comment.dart';
 import '../models/danmaku.dart';
 import '../models/episode_item.dart';
+import '../models/user_profile.dart';
 import '../player/danmaku_dispatcher.dart';
 import '../player/playback_controller.dart';
 import '../player/subtitle_script.dart';
@@ -129,6 +131,10 @@ class _PlayerPageState extends State<PlayerPage>
   List<BangumiComment> _subjectComments = const [];
   List<BangumiComment> _episodeComments = const [];
   Set<String> _watchedEpisodeIds = const {};
+  Set<String> _bangumiWatchedIds = const {};
+  Set<int> _bangumiWatchedPositions = const {};
+  bool _bangumiWatchedLoading = false;
+  int _bangumiWatchedSeq = 0;
   bool _detailLoading = true;
   bool _subjectCommentsLoading = false;
   bool _episodeCommentsLoading = false;
@@ -151,7 +157,6 @@ class _PlayerPageState extends State<PlayerPage>
   DanmakuDensity _density = DanmakuDensity.empty;
   int _lastSavedSecond = -1;
   int _lastDispatchPosition = -1;
-  int? _lastNextRemainingSeconds;
   bool _completionSaveTriggered = false;
 
   /// 长按加速前的原始倍速；null 表示当前没在加速。
@@ -306,7 +311,7 @@ class _PlayerPageState extends State<PlayerPage>
 
     _controller = PlaybackController(streamUrl: '', onError: _onPlayerError);
     _controller.playing.addListener(_onPlayingChanged);
-    // 片头/片尾这两块 UI 只依赖「当前位置」，用位置心跳驱动。
+    // 播放到 80% 时及时落盘并同步 Bangumi 看过状态。
     _controller.position.addListener(_onPositionTick);
   }
 
@@ -468,6 +473,16 @@ class _PlayerPageState extends State<PlayerPage>
       return;
     }
 
+    // Bangumi 已看状态是页面上最慢的一段数据：先把精确接口发出去，
+    // 与详情/剧集并行，而不是等内容加载完才开始等它。
+    final loggedIn = AppScope.of(context).auth.value.isLoggedIn;
+    final watchSeq = ++_bangumiWatchedSeq;
+    Future<Set<int>?>? exactWatchedFuture;
+    if (loggedIn) {
+      if (mounted) setState(() => _bangumiWatchedLoading = true);
+      exactWatchedFuture = _api.fetchAnimeWatchedEpisodes(animeId);
+    }
+
     // 先把缓存画出来，再去请求。
     //
     // 断网时这两个请求不会立刻失败：Wi-Fi 还连着但路由不通的情况下要
@@ -530,30 +545,96 @@ class _PlayerPageState extends State<PlayerPage>
     // 「已看」标记也以服务端播放历史为准：本地 `ProgressStore` 只知道
     // 这台设备看过什么，换机/清数据后整季会全部变回「未看」。
     unawaited(_refreshWatchedFromServer(episodes));
-    unawaited(_refreshBangumiWatched(episodes));
+    if (loggedIn && exactWatchedFuture != null) {
+      unawaited(_applyBangumiWatched(episodes, exactWatchedFuture, watchSeq));
+    }
   }
 
-  /// 拉取当前 Bangumi 账号已标记「看过」的集数，并映射到本地剧集 id。
+  /// 同步 Bangumi 已看状态：先用轻量的单条收藏接口拿到 `ep_status`（已看集数）
+  /// 立刻点亮已看前缀，再让 `watched-episodes` 的精确结果在后台补齐。
   ///
-  /// 与本地播放历史推断出的 `_watchedEpisodeIds` 取并集：Bangumi 上的
-  /// 观看记录是跨设备的，客户端换机后也能看到「看过」标记。
-  Future<void> _refreshBangumiWatched(List<EpisodeItem> episodes) async {
-    if (_disposed || episodes.isEmpty) return;
-    final animeId = widget.item.animeId;
-    if (animeId == null) return;
-    if (!AppScope.of(context).auth.value.isLoggedIn) return;
-    final watched = await _api.fetchAnimeWatchedEpisodes(animeId);
-    if (_disposed || !mounted || watched == null) return;
+  /// 官方客户端 czy0729/Bangumi 读取单条收藏时用的就是同源的 v0 收藏对象
+  /// （`fetchCollectionSingleV0`）；原 `watched-episodes` 需要先分页拉剧集收藏、
+  /// 再拉整部剧集表做映射，慢得多，所以不再让它独占首屏。
+  Future<void> _applyBangumiWatched(
+    List<EpisodeItem> episodes,
+    Future<Set<int>?> exactWatchedFuture,
+    int seq,
+  ) async {
+    if (_disposed || episodes.isEmpty) {
+      if (mounted && seq == _bangumiWatchedSeq) {
+        setState(() => _bangumiWatchedLoading = false);
+      }
+      return;
+    }
+
+    final subjectId = int.tryParse(_subjectIdFromDetail() ?? '');
+    Future<BangumiCollectionInfo?>? quickFuture;
+    if (subjectId != null) {
+      quickFuture = _api.fetchBangumiCollection(subjectId);
+    }
+
+    try {
+      if (quickFuture != null) {
+        final quick = await quickFuture;
+        if (_disposed || !mounted || seq != _bangumiWatchedSeq) return;
+        final count = quick?.epStatus;
+        if (count != null) {
+          _bangumiWatchedPositions = _watchedPositionsUpTo(count, episodes);
+          _applyBangumiWatchedIds(episodes);
+          // 快速路径已经给出了可用的已看集数，不必让左下角 loading 一直
+          // 等到精确接口返回；精确结果稍后到达时再静默修正。
+          if (_bangumiWatchedLoading) {
+            setState(() => _bangumiWatchedLoading = false);
+          }
+        }
+      }
+
+      final exact = await exactWatchedFuture;
+      if (_disposed || !mounted || seq != _bangumiWatchedSeq) return;
+      if (exact != null) {
+        _bangumiWatchedPositions = exact;
+        _applyBangumiWatchedIds(episodes);
+      }
+    } on Object {
+      // Bangumi 不可用时保留本地播放历史推断出的已看标记。
+    } finally {
+      if (mounted && seq == _bangumiWatchedSeq && _bangumiWatchedLoading) {
+        setState(() => _bangumiWatchedLoading = false);
+      }
+    }
+  }
+
+  Set<int> _watchedPositionsUpTo(int count, List<EpisodeItem> episodes) {
+    if (count <= 0) return const {};
+    final positions = <int>{};
+    for (final episode in episodes) {
+      final position = _bangumiEpisodePosition(episode, _detail);
+      if (position != null && position <= count) positions.add(position);
+    }
+    return positions;
+  }
+
+  void _applyBangumiWatchedIds(List<EpisodeItem> episodes) {
     final ids = <String>{
       for (final episode in episodes)
-        if (watched.contains(_bangumiEpisodePosition(episode, _detail)))
+        if (_bangumiWatchedPositions.contains(
+          _bangumiEpisodePosition(episode, _detail),
+        ))
           episode.id,
     };
-    if (ids.isEmpty) return;
-    final merged = <String>{..._watchedEpisodeIds, ...ids};
-    if (setEquals(merged, _watchedEpisodeIds)) return;
-    setState(() => _watchedEpisodeIds = merged);
+    if (setEquals(ids, _bangumiWatchedIds)) return;
+    setState(() => _bangumiWatchedIds = ids);
   }
+
+  /// 本地/服务端播放历史与 Bangumi 已看标记的并集。
+  ///
+  /// 分开保存是为了让精确接口返回后可以整体替换 Bangumi 这一份，
+  /// 而不会把快速路径多点的「看过」错误地留在播放历史里。
+  Set<String> get _allWatchedEpisodeIds => {
+    ..._watchedEpisodeIds,
+    ..._bangumiWatchedIds,
+  };
 
   /// 用服务端播放历史重建「已看」集合。
   ///
@@ -1069,12 +1150,7 @@ class _PlayerPageState extends State<PlayerPage>
       _danmakuSeq++;
       _subtitleSeq++;
       _lastDispatchPosition = -1;
-      _autoNextFired = false;
-      _autoNextCancelled = false;
-      _introSkipped = false;
       _completionSaveTriggered = false;
-      _showIntroButton = false;
-      _showNextEpisode = false;
       _chapters = const [];
     });
 
@@ -2372,6 +2448,45 @@ class _PlayerPageState extends State<PlayerPage>
     return page;
   }
 
+  /// Bangumi 已看状态仍在加载时的左下角轻量提示。
+  ///
+  /// 只做状态说明，不铺遮罩、不吃手势：用户仍可播放、拖动进度、切集。
+  Widget _buildBangumiWatchedLoadingChip() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.64),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 12,
+              height: 12,
+              child: AppProgressIndicator.circular(
+                strokeWidth: 1.6,
+                color: Colors.white,
+                showTrack: false,
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Text(
+              'Bangumi 已看状态加载中',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// 播放器区域：视频 + 弹幕 + 手势 + HUD + 控制层 + 诊断面板。
   Widget _buildPlayerArea(
     AppSettings settings, {
@@ -2390,9 +2505,6 @@ class _PlayerPageState extends State<PlayerPage>
           Positioned.fill(
             child: _buildControls(settings, fullscreen: fullscreen),
           ),
-          // 跳过片头 / 下一集：这两颗胶囊必须**可点**（不是 HUD 那种
-          // 纯提示），所以放在控制层之后、HUD 之前，且不吃手势层的事件。
-          Positioned.fill(child: _buildPlaybackChips()),
           // HUD 必须排在控制层**之后**（z 轴更靠上）。
           //
           // 之前的顺序是 HUD 在前、控制层在后，于是暂停时弹出的
@@ -2407,6 +2519,12 @@ class _PlayerPageState extends State<PlayerPage>
               ),
             ),
           ),
+          if (_bangumiWatchedLoading)
+            Positioned(
+              left: 12,
+              bottom: _controlsVisible ? 64 : 12,
+              child: IgnorePointer(child: _buildBangumiWatchedLoadingChip()),
+            ),
           if (_switchingEpisode)
             const Positioned.fill(
               child: ColoredBox(
@@ -2816,178 +2934,16 @@ class _PlayerPageState extends State<PlayerPage>
     return '${bytesPerSecond.round()} B/s';
   }
 
-  // ---------------------------------------------------------------------------
-  // 跳过片头 / 下一集
-  // ---------------------------------------------------------------------------
-
-  /// 片头按钮是否可见；[autoSkipIntro] 打开时只跳一次。
-  bool _showIntroButton = false;
-  bool _introSkipped = false;
-
-  /// 临近结束时的「下一集」胶囊；[autoNextCancelled] 由用户点「取消」置位。
-  bool _showNextEpisode = false;
-  bool _autoNextFired = false;
-  bool _autoNextCancelled = false;
-
-  /// 播放位置心跳：片头/片尾这两块 UI 都只依赖「当前位置」，
-  /// 用位置变化驱动比挂定时器更准（暂停时也不会继续倒数）。
-  ///
-  /// 只在**可见性真的翻转**时 setState，否则这里每秒会触发 4~5 次整页重建。
+  /// 播放位置心跳：与网页端一致，跨过 80% 就立即落盘并同步 Bangumi「看过」，
+  /// 不等 5 秒心跳，也避免继续播放时反复触发。
   void _onPositionTick() {
     if (_disposed || !mounted) return;
-    final player = _settingsStore.value.player;
     final position = _controller.position.value;
     final duration = _controller.duration.value;
-
-    // 与网页端一致：跨过 80% 就立即上报并同步 Bangumi「看过」，
-    // 不等 5 秒心跳，也避免继续播放时反复触发。
     if (!_completionSaveTriggered && isPlaybackCompleted(position, duration)) {
       _completionSaveTriggered = true;
       unawaited(_saveProgress(force: true));
     }
-
-    var introButton = false;
-    final intro = Duration(seconds: player.clientSkipIntroSeconds);
-    if (!_introSkipped && intro > Duration.zero && position < intro) {
-      if (player.autoSkipIntro) {
-        _introSkipped = true;
-        unawaited(_onSeek(intro));
-        _showHud('已跳过片头', icon: M3EIcons.skip_next_rounded);
-        return;
-      }
-      introButton = player.showSkipIntroButton;
-    } else if (position >= intro) {
-      _introSkipped = true;
-    }
-
-    var nextEpisode = false;
-    final window = Duration(seconds: player.showNextEpisodeSeconds);
-    if (duration > Duration.zero && window > Duration.zero) {
-      final remaining = duration - position;
-      nextEpisode = remaining <= window && !_autoNextCancelled;
-      if (remaining <= const Duration(milliseconds: 200) &&
-          !_autoNextFired &&
-          !_autoNextCancelled) {
-        _autoNextFired = true;
-        nextEpisode = false;
-        unawaited(_playNextEpisode());
-      }
-    }
-
-    final remaining = duration > Duration.zero
-        ? duration - position
-        : Duration.zero;
-    final remainingSeconds = nextEpisode ? remaining.inSeconds : null;
-    final remainingChanged =
-        remainingSeconds != null &&
-        remainingSeconds != _lastNextRemainingSeconds;
-    _lastNextRemainingSeconds = remainingSeconds;
-
-    if (introButton != _showIntroButton ||
-        nextEpisode != _showNextEpisode ||
-        remainingChanged) {
-      setState(() {
-        _showIntroButton = introButton;
-        _showNextEpisode = nextEpisode;
-      });
-    }
-  }
-
-  /// 片头/片尾两颗胶囊（压在画面下沿上方，与控制栏同一层语义）。
-  Widget _buildPlaybackChips() {
-    if (!_showIntroButton && !_showNextEpisode) {
-      return const SizedBox.shrink();
-    }
-    final duration = _controller.duration.value;
-    final position = _controller.position.value;
-    final remainingSeconds = (duration - position).inSeconds.clamp(0, 9999);
-    return Align(
-      alignment: Alignment.bottomRight,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 16, bottom: 78),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (_showNextEpisode)
-              _playbackChip(
-                label: '下一集 · $remainingSeconds 秒',
-                icon: M3EIcons.skip_next_rounded,
-                onTap: () => unawaited(_playNextEpisode()),
-                onCancel: () {
-                  setState(() {
-                    _autoNextCancelled = true;
-                    _showNextEpisode = false;
-                  });
-                },
-              ),
-            if (_showIntroButton) ...[
-              const SizedBox(height: 8),
-              _playbackChip(
-                label: '跳过片头',
-                icon: M3EIcons.fast_forward_rounded,
-                onTap: () {
-                  setState(() => _showIntroButton = false);
-                  unawaited(
-                    _onSeek(
-                      Duration(
-                        seconds:
-                            _settingsStore.value.player.clientSkipIntroSeconds,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _playbackChip({
-    required String label,
-    required IconData icon,
-    required VoidCallback onTap,
-    VoidCallback? onCancel,
-  }) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.72),
-      shape: const StadiumBorder(),
-      child: AppTappable(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(12, 8, onCancel == null ? 12 : 4, 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: Colors.white),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-              if (onCancel != null)
-                M3EIconButton(
-                  variant: M3EIconButtonVariant.standard,
-                  size: M3EIconButtonSize.xs,
-                  onPressed: onCancel,
-                  icon: const Icon(M3EIcons.close_rounded, size: 15),
-                  decoration: const M3EIconButtonDecoration(
-                    foregroundColor: WidgetStatePropertyAll(Colors.white70),
-                  ),
-                  tooltip: '取消自动播放',
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   // ---------------------------------------------------------------------------
@@ -3876,7 +3832,7 @@ class _PlayerPageState extends State<PlayerPage>
                 EpisodesTab(
                   episodes: _episodes,
                   currentEpisodeId: _current.id,
-                  watchedEpisodeIds: _watchedEpisodeIds,
+                  watchedEpisodeIds: _allWatchedEpisodeIds,
                   unavailableEpisodeIds: _unavailableEpisodeIds,
                   onSelectEpisode: (episode) =>
                       unawaited(_switchEpisode(episode)),

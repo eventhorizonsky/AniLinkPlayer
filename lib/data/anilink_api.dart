@@ -789,6 +789,166 @@ class AniLinkApi {
     return UserInfo.fromJson(data);
   }
 
+  /// 把当前头像切换为已绑定 Bangumi 账号的头像。
+  Future<UserInfo?> setAvatarFromBangumi() async {
+    final data = await _postData('/api/user/avatar/bangumi', const {});
+    return UserInfo.fromJson(data);
+  }
+
+  /// 使用 QQ 号对应的 QQ 头像直链。
+  Future<UserInfo?> setAvatarFromQq(String qq) async {
+    final data = await _postData('/api/user/avatar/qq', {'qq': qq.trim()});
+    return UserInfo.fromJson(data);
+  }
+
+  /// 上传自定义头像（`POST /api/user/avatar/upload`，multipart 字段名 `file`）。
+  ///
+  /// 服务端限制 2MB，并会按文件头校验 JPG / PNG / WebP / GIF；这里在发请求
+  /// 前做一次同样的体积与扩展名校验，避免把明显不合法的文件传上去。
+  Future<UserInfo?> uploadAvatar({
+    required List<int> bytes,
+    required String filename,
+  }) async {
+    final lower = filename.toLowerCase();
+    const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+    if (!allowedExtensions.any(lower.endsWith)) {
+      throw const AniLinkApiException('仅支持 JPG、PNG、WebP、GIF 图片');
+    }
+    if (bytes.isEmpty) {
+      throw const AniLinkApiException('请选择要上传的图片');
+    }
+    if (bytes.length > 2 * 1024 * 1024) {
+      throw const AniLinkApiException('头像图片不能超过 2MB');
+    }
+
+    var allowRefresh = true;
+    String? forcedToken;
+    while (true) {
+      final token = forcedToken ?? _tokenProvider?.call();
+      final request = http.MultipartRequest(
+        'POST',
+        _uri('/api/user/avatar/upload'),
+      );
+      request.headers.addAll(_headers(overrideToken: forcedToken));
+      request.files.add(
+        http.MultipartFile.fromBytes('file', bytes, filename: filename),
+      );
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 60));
+
+      if (_shouldRefresh(streamed.statusCode, token) && allowRefresh) {
+        try {
+          await streamed.stream.drain<void>();
+        } on Object {
+          // 丢弃旧响应体，避免占住连接。
+        }
+        final renewed = await _onUnauthorized?.call();
+        if (renewed != null) {
+          forcedToken = renewed;
+          allowRefresh = false;
+          continue;
+        }
+        throw AniLinkApiException(
+          '头像上传失败：HTTP ${streamed.statusCode}',
+          statusCode: streamed.statusCode,
+        );
+      }
+
+      final response = await http.Response.fromStream(streamed)
+          .timeout(const Duration(seconds: 60));
+      final text = utf8.decode(response.bodyBytes, allowMalformed: true);
+      Object? decoded;
+      try {
+        decoded = jsonDecode(text);
+      } on Object {
+        decoded = null;
+      }
+      if (!_isSuccessStatus(response.statusCode)) {
+        throw AniLinkApiException(
+          _messageFromJson(decoded) ?? '头像上传失败：HTTP ${response.statusCode}',
+          statusCode: response.statusCode,
+        );
+      }
+      if (decoded is! Map) {
+        throw const AniLinkApiException('头像上传响应格式异常');
+      }
+      final code = decoded['code'];
+      if (code != null && code != 200) {
+        final codeValue = code is num ? code.toInt() : int.tryParse('$code');
+        throw AniLinkApiException(
+          decoded['msg']?.toString() ?? '头像上传失败',
+          statusCode: codeValue,
+        );
+      }
+      return UserInfo.fromJson(decoded['data']);
+    }
+  }
+
+  /// 恢复用户名首字母默认头像。
+  Future<UserInfo?> resetAvatar() async {
+    final data = await _deleteData('/api/user/avatar');
+    return UserInfo.fromJson(data);
+  }
+
+  static String? _messageFromJson(Object? decoded) {
+    if (decoded is! Map) return null;
+    final message = decoded['msg'] ?? decoded['message'];
+    final text = message?.toString().trim();
+    return text == null || text.isEmpty ? null : text;
+  }
+
+  /// 当前账号的 Bangumi 绑定状态。
+  Future<BangumiBindingStatus> fetchBangumiBindingStatus() async {
+    final data = await _getData('/api/bangumi/account/status');
+    final status = BangumiBindingStatus.fromJson(data);
+    if (status == null) {
+      throw const AniLinkApiException('Bangumi 绑定状态响应格式异常');
+    }
+    return status;
+  }
+
+  /// 使用 Access Token 绑定 Bangumi 账号。
+  Future<BangumiBindingStatus> bindBangumiAccount(String accessToken) async {
+    final data = await _postData('/api/bangumi/account/bind', {
+      'accessToken': accessToken.trim(),
+    });
+    final status = BangumiBindingStatus.fromJson(data);
+    if (status == null) {
+      throw const AniLinkApiException('Bangumi 绑定响应格式异常');
+    }
+    return status;
+  }
+
+  /// 解除 Bangumi 账号绑定。
+  Future<void> unbindBangumiAccount() async {
+    await _deleteData('/api/bangumi/account/bind');
+  }
+
+  /// 快速读取当前账号对某 Bangumi 条目的收藏摘要。
+  ///
+  /// 该接口直接返回 v0 收藏对象，其中 `ep_status` 就是已看正片集数，
+  /// 客户端可以先据此展示已看前缀；`watched-episodes` 慢接口继续在后台
+  /// 补齐「看过」的精确集数集合。未收藏（404）视为已看 0 集。
+  Future<BangumiCollectionInfo?> fetchBangumiCollection(int subjectId) async {
+    try {
+      final data = await _getData(
+        '/api/bangumi/subjects/$subjectId/collection',
+        timeout: const Duration(seconds: 12),
+      );
+      final map = asMap(data);
+      if (map == null) return null;
+      return BangumiCollectionInfo.fromJson(map);
+    } on AniLinkApiException catch (error) {
+      if (error.statusCode == 404) {
+        return const BangumiCollectionInfo(epStatus: 0);
+      }
+      return null;
+    } on Object {
+      return null;
+    }
+  }
+
   /// 单条消息标记已读（`PUT /api/messages/{id}/read`）。
   ///
   /// 点开消息详情时调用。网页端就是「点进去才标已读」，而不是
@@ -1102,7 +1262,7 @@ class AniLinkApi {
   }
 
   /// 追番 / 改状态（`POST /api/follows`，同番剧重复调用即更新）。
-  Future<bool> followAnime({
+  Future<FollowActionResult> followAnime({
     required int animeId,
     required FollowStatus status,
     String? animeTitle,
@@ -1110,16 +1270,23 @@ class AniLinkApi {
     String? bangumiSubjectId,
   }) async {
     try {
-      await _postData('/api/follows', {
+      final data = await _postData('/api/follows', {
         'animeId': animeId,
         'status': status.value,
         'animeTitle': ?animeTitle,
         'imageUrl': ?imageUrl,
         'bangumiSubjectId': ?bangumiSubjectId,
       });
-      return true;
+      final map = asMap(data);
+      return FollowActionResult(
+        success: true,
+        autoFillTriggered: asBool(map?['autoFillTriggered']),
+        autoFillMessage: asString(map?['autoFillMessage']),
+      );
+    } on AniLinkApiException catch (error) {
+      return FollowActionResult(success: false, error: error.message);
     } on Object {
-      return false;
+      return FollowActionResult.failure;
     }
   }
 

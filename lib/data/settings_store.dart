@@ -23,8 +23,6 @@ class AppSettings {
     this.themeMode = AppThemeMode.system,
     this.useDynamicColor = false,
     this.highContrastDark = false,
-    this.detailDynamicTheme = false,
-    this.detailDynamicGradient = false,
     this.autoCheckUpdates = true,
     this.download = const DownloadPreference(),
   });
@@ -38,8 +36,6 @@ class AppSettings {
   final AppThemeMode themeMode;
   final bool useDynamicColor;
   final bool highContrastDark;
-  final bool detailDynamicTheme;
-  final bool detailDynamicGradient;
   final bool autoCheckUpdates;
   final DownloadPreference download;
 
@@ -56,8 +52,6 @@ class AppSettings {
     AppThemeMode? themeMode,
     bool? useDynamicColor,
     bool? highContrastDark,
-    bool? detailDynamicTheme,
-    bool? detailDynamicGradient,
     bool? autoCheckUpdates,
     DownloadPreference? download,
   }) {
@@ -74,9 +68,6 @@ class AppSettings {
       themeMode: themeMode ?? this.themeMode,
       useDynamicColor: useDynamicColor ?? this.useDynamicColor,
       highContrastDark: highContrastDark ?? this.highContrastDark,
-      detailDynamicTheme: detailDynamicTheme ?? this.detailDynamicTheme,
-      detailDynamicGradient:
-          detailDynamicGradient ?? this.detailDynamicGradient,
       autoCheckUpdates: autoCheckUpdates ?? this.autoCheckUpdates,
       download: download ?? this.download,
     );
@@ -123,8 +114,6 @@ class SettingsStore extends ValueNotifier<AppSettings> {
         themeMode: AppThemeMode.fromId(map['themeMode']?.toString()),
         useDynamicColor: asBool(map['useDynamicColor']),
         highContrastDark: asBool(map['highContrastDark']),
-        detailDynamicTheme: asBool(map['detailDynamicTheme']),
-        detailDynamicGradient: asBool(map['detailDynamicGradient']),
         autoCheckUpdates: asBool(map['autoCheckUpdates'], fallback: true),
         download: DownloadPreference.fromJson(map['download']),
       );
@@ -183,8 +172,6 @@ class SettingsStore extends ValueNotifier<AppSettings> {
           'themeMode': next.themeMode.id,
           'useDynamicColor': next.useDynamicColor,
           'highContrastDark': next.highContrastDark,
-          'detailDynamicTheme': next.detailDynamicTheme,
-          'detailDynamicGradient': next.detailDynamicGradient,
           'autoCheckUpdates': next.autoCheckUpdates,
           'download': next.download.toJson(),
           'danmaku': {

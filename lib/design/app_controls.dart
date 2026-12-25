@@ -969,6 +969,19 @@ class AppRefreshIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3ERefreshIndicator(onRefresh: onRefresh, child: child);
+    final scheme = Theme.of(context).colorScheme;
+    // 用 Material 的标准刷新指示器，而不是 M3E 的液态玻璃样式：
+    // 后者在部分 Android 设备上会渲染出带暗色模糊阴影的齿轮状圆斑。
+    // 这里显式 elevation=0 并给实心背景，保证下拉时只出现干净的小圆环。
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      color: scheme.primary,
+      backgroundColor: scheme.surfaceContainerHigh,
+      elevation: 0,
+      strokeWidth: 2.4,
+      displacement: 32,
+      edgeOffset: 4,
+      child: child,
+    );
   }
 }

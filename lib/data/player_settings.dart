@@ -116,10 +116,6 @@ class PlayerSettings {
     this.pictureInPicture = true,
     this.rememberBrightness = true,
     this.showChapterButton = true,
-    this.showSkipIntroButton = true,
-    this.autoSkipIntro = false,
-    this.clientSkipIntroSeconds = 0,
-    this.showNextEpisodeSeconds = 30,
     this.volumeGain = 0,
     this.cacheSizeMb = 200,
     this.cacheTimeSeconds = 120,
@@ -198,14 +194,6 @@ class PlayerSettings {
   final bool pictureInPicture;
   final bool rememberBrightness;
   final bool showChapterButton;
-  final bool showSkipIntroButton;
-  final bool autoSkipIntro;
-
-  /// 客户端侧跳过片头的时长（秒）。0 表示禁用。
-  final int clientSkipIntroSeconds;
-
-  /// 距离结束多少秒时显示「下一集」；0 表示禁用。
-  final int showNextEpisodeSeconds;
 
   /// 音量增益（dB）。0 表示禁用，正值可能削波失真。
   final int volumeGain;
@@ -304,10 +292,6 @@ class PlayerSettings {
     bool? pictureInPicture,
     bool? rememberBrightness,
     bool? showChapterButton,
-    bool? showSkipIntroButton,
-    bool? autoSkipIntro,
-    int? clientSkipIntroSeconds,
-    int? showNextEpisodeSeconds,
     int? volumeGain,
     int? cacheSizeMb,
     int? cacheTimeSeconds,
@@ -356,12 +340,6 @@ class PlayerSettings {
       pictureInPicture: pictureInPicture ?? this.pictureInPicture,
       rememberBrightness: rememberBrightness ?? this.rememberBrightness,
       showChapterButton: showChapterButton ?? this.showChapterButton,
-      showSkipIntroButton: showSkipIntroButton ?? this.showSkipIntroButton,
-      autoSkipIntro: autoSkipIntro ?? this.autoSkipIntro,
-      clientSkipIntroSeconds:
-          clientSkipIntroSeconds ?? this.clientSkipIntroSeconds,
-      showNextEpisodeSeconds:
-          showNextEpisodeSeconds ?? this.showNextEpisodeSeconds,
       volumeGain: volumeGain ?? this.volumeGain,
       cacheSizeMb: cacheSizeMb ?? this.cacheSizeMb,
       cacheTimeSeconds: cacheTimeSeconds ?? this.cacheTimeSeconds,
@@ -412,10 +390,6 @@ class PlayerSettings {
     'pictureInPicture': pictureInPicture,
     'rememberBrightness': rememberBrightness,
     'showChapterButton': showChapterButton,
-    'showSkipIntroButton': showSkipIntroButton,
-    'autoSkipIntro': autoSkipIntro,
-    'clientSkipIntroSeconds': clientSkipIntroSeconds,
-    'showNextEpisodeSeconds': showNextEpisodeSeconds,
     'volumeGain': volumeGain,
     'cacheSizeMb': cacheSizeMb,
     'cacheTimeSeconds': cacheTimeSeconds,
@@ -530,15 +504,6 @@ class PlayerSettings {
           json['rememberBrightness'] as bool? ?? fallback.rememberBrightness,
       showChapterButton:
           json['showChapterButton'] as bool? ?? fallback.showChapterButton,
-      showSkipIntroButton:
-          json['showSkipIntroButton'] as bool? ?? fallback.showSkipIntroButton,
-      autoSkipIntro: json['autoSkipIntro'] as bool? ?? fallback.autoSkipIntro,
-      clientSkipIntroSeconds:
-          (json['clientSkipIntroSeconds'] as num?)?.toInt() ??
-          fallback.clientSkipIntroSeconds,
-      showNextEpisodeSeconds:
-          (json['showNextEpisodeSeconds'] as num?)?.toInt() ??
-          fallback.showNextEpisodeSeconds,
       volumeGain: (json['volumeGain'] as num?)?.toInt() ?? fallback.volumeGain,
       cacheSizeMb:
           (json['cacheSizeMb'] as num?)?.toInt() ?? fallback.cacheSizeMb,

@@ -13,7 +13,7 @@ import '../widgets/settings_split_view.dart';
 
 /// 播放器设置页（分三组，逐项对齐 参考播放器 的设置结构）：
 /// * 交互和界面（手势 / 双击区域 / 杂项）
-/// * 播放器（默认方向 / 缓存 / 字幕样式 / 跳过片头 / 多版本）
+/// * 播放器（默认方向 / 缓存 / 字幕样式 / 多版本）
 /// * MPV 播放器（解码 / 渲染 / 音频）
 ///
 /// ## 状态管理的关键点（上一版「点了开关不动」的根因）
@@ -815,50 +815,6 @@ Widget _subtitleColorRow(
   );
 }
 
-List<Widget> _skipItems(
-  PlayerSettings s,
-  ValueChanged<PlayerSettings> onChanged,
-) {
-  return [
-    _switchTile(
-      icon: M3EIcons.skip_next_rounded,
-      title: '显示「跳过片头」按钮',
-      subtitle: '需要服务端返回片头时间点',
-      value: s.showSkipIntroButton,
-      onChanged: (v) => onChanged(s.copyWith(showSkipIntroButton: v)),
-    ),
-    _switchTile(
-      icon: M3EIcons.fast_forward_rounded,
-      title: '直接跳过片头',
-      subtitle: '不显示按钮，自动跳过',
-      value: s.autoSkipIntro,
-      onChanged: (v) => onChanged(s.copyWith(autoSkipIntro: v)),
-    ),
-    PlayerSliderTile(
-      label: '客户端侧跳过片头（秒）',
-      value: s.clientSkipIntroSeconds.toDouble(),
-      min: 0,
-      max: 180,
-      divisions: 36,
-      display: '${s.clientSkipIntroSeconds}',
-      hint: '服务端没有返回片头时间点时使用；设为 0 禁用',
-      onChanged: (v) =>
-          onChanged(s.copyWith(clientSkipIntroSeconds: v.round())),
-    ),
-    PlayerSliderTile(
-      label: '显示「下一集」（秒）',
-      value: s.showNextEpisodeSeconds.toDouble(),
-      min: 0,
-      max: 120,
-      divisions: 24,
-      display: '${s.showNextEpisodeSeconds}',
-      hint: '临近结束时提前多久显示「下一集」；设为 0 禁用',
-      onChanged: (v) =>
-          onChanged(s.copyWith(showNextEpisodeSeconds: v.round())),
-    ),
-  ];
-}
-
 // ---------------------------------------------------------------------------
 // MPV / 解码渲染
 // ---------------------------------------------------------------------------
@@ -1010,12 +966,6 @@ List<SettingsSplitEntry> buildPlayerSettingsEntries({
       ),
     ),
     SettingsSplitEntry(
-      icon: M3EIcons.skip_next_rounded,
-      title: '跳过片头片尾',
-      subtitle: '片头按钮 · 自动跳过 · 下一集提示',
-      builder: (_) => pane(_skipItems),
-    ),
-    SettingsSplitEntry(
       section: 'MPV 播放器',
       icon: M3EIcons.memory_rounded,
       title: '解码',
@@ -1038,7 +988,7 @@ List<SettingsSplitEntry> buildPlayerSettingsEntries({
 // 为什么不再 push 一整页
 // ----------------------
 // 整页会盖满屏幕：横屏下它按竖屏排版被拉成两倍宽，而且**必须**先退出全屏
-// 再转竖屏才能看——用户在全屏里想改一项缓存/跳过片头，代价是先被踢回小窗。
+// 再转竖屏才能看——用户在全屏里想改一项缓存/字幕样式，代价是先被踢回小窗。
 // 而播放器设置的每一项都是「改了要立刻看画面」的：缓存、解码、缩放、
 // 字幕样式、deband 全是热生效的。
 //
@@ -1128,7 +1078,6 @@ class _PlayerSettingsSheetState extends State<PlayerSettingsSheet> {
                         mutate,
                         fonts: widget.availableFonts,
                       ),
-                      ..._skipItems(settings, mutate),
                       _sectionHeader(context, 'MPV 播放器'),
                       ..._decodeItems(settings, mutate),
                       ..._renderItems(settings, mutate),

@@ -11,6 +11,9 @@ class UserInfo {
     this.bangumiBound = false,
     this.bangumiUsername,
     this.bangumiNickname,
+    this.avatarUrl,
+    this.avatarSource,
+    this.qqNumber,
   });
 
   final String id;
@@ -24,12 +27,29 @@ class UserInfo {
   final String? bangumiUsername;
   final String? bangumiNickname;
 
+  /// 当前头像地址：Bangumi / QQ 外链，或本站上传头像的相对地址。
+  final String? avatarUrl;
+
+  /// 头像来源：`bangumi` / `qq` / `upload`；为空表示使用用户名首字母。
+  final String? avatarSource;
+
+  /// 已配置的 QQ 号（用于预填头像设置里的输入框）。
+  final String? qqNumber;
+
   /// 角色中文名（对齐网页端 `Profile.vue`）。
   String get roleLabel {
     if (roleCodes.contains('super-admin')) return '超级管理员';
     if (roleCodes.contains('admin')) return '管理员';
+    if (roleCodes.contains('advanced-user')) return '高级用户';
     return '普通用户';
   }
+
+  String get avatarSourceLabel => switch (avatarSource) {
+    'bangumi' => 'Bangumi 头像',
+    'qq' => 'QQ 头像',
+    'upload' => '自定义上传',
+    _ => '默认头像',
+  };
 
   String get initial {
     final text = username.trim();
@@ -56,6 +76,74 @@ class UserInfo {
       bangumiBound: asBool(map['bangumiBound']),
       bangumiUsername: asString(map['bangumiUsername']),
       bangumiNickname: asString(map['bangumiNickname']),
+      avatarUrl: asString(map['avatarUrl']),
+      avatarSource: asString(map['avatarSource']),
+      qqNumber: asString(map['qqNumber']),
+    );
+  }
+}
+
+/// 当前账号的 Bangumi 绑定状态
+/// （`GET /api/bangumi/account/status`）。
+class BangumiBindingStatus {
+  const BangumiBindingStatus({
+    this.bound = false,
+    this.tokenValid = false,
+    this.tokenExpired = false,
+    this.bangumiUserId,
+    this.bangumiUsername,
+    this.bangumiNickname,
+    this.statusMessage,
+    this.avatarUrl,
+    this.profileUrl,
+  });
+
+  final bool bound;
+  final bool tokenValid;
+  final bool tokenExpired;
+  final String? bangumiUserId;
+  final String? bangumiUsername;
+  final String? bangumiNickname;
+  final String? statusMessage;
+  final String? avatarUrl;
+  final String? profileUrl;
+
+  String get displayName {
+    final nickname = bangumiNickname?.trim();
+    if (nickname != null && nickname.isNotEmpty) return nickname;
+    final username = bangumiUsername?.trim();
+    if (username != null && username.isNotEmpty) return username;
+    return 'Bangumi 用户';
+  }
+
+  static const BangumiBindingStatus empty = BangumiBindingStatus();
+
+  static BangumiBindingStatus? fromJson(Object? raw) {
+    final map = asMap(raw);
+    if (map == null) return null;
+    final profile = asMap(map['profile']);
+    final avatar = asMap(profile?['avatar']);
+    String? firstText(Map<String, dynamic>? source, List<String> keys) {
+      if (source == null) return null;
+      for (final key in keys) {
+        final value = asString(source[key]);
+        if (value != null) return value;
+      }
+      return null;
+    }
+
+    return BangumiBindingStatus(
+      bound: asBool(map['bound']),
+      tokenValid: asBool(map['tokenValid']),
+      tokenExpired: asBool(map['tokenExpired']),
+      bangumiUserId: asString(map['bangumiUserId']),
+      bangumiUsername: asString(map['bangumiUsername']),
+      bangumiNickname: asString(map['bangumiNickname']),
+      statusMessage: asString(map['statusMessage']),
+      avatarUrl:
+          firstText(avatar, const ['large', 'medium', 'small']) ??
+          firstText(profile, const ['avatarUrl']),
+      profileUrl: firstText(profile, const ['url']),
     );
   }
 }
@@ -79,6 +167,57 @@ enum FollowStatus {
       if (status.value == raw) return status;
     }
     return null;
+  }
+}
+
+/// 追番写操作的结果。
+///
+/// 服务端在追番成功后会附带自动补全提示；客户端据此弹出一次明确提示，
+/// 而不是把「追番成功」和「后台已开始补全」混在同一个 Toast 里。
+class FollowActionResult {
+  const FollowActionResult({
+    required this.success,
+    this.autoFillTriggered = false,
+    this.autoFillMessage,
+    this.error,
+  });
+
+  final bool success;
+  final bool autoFillTriggered;
+  final String? autoFillMessage;
+  final String? error;
+
+  static const FollowActionResult failure = FollowActionResult(success: false);
+}
+
+/// 当前绑定 Bangumi 账号对某条目的收藏信息
+/// （`GET /api/bangumi/subjects/{subjectId}/collection`）。
+///
+/// 客户端只用 `ep_status` 做「已看集数」的快速首屏；精确的「看过」集数
+/// 仍由 `watched-episodes` 在后台补齐。该接口与 czy0729/Bangumi 客户端
+/// 读取单条收藏时使用的是同一个 v0 数据源，比两步分页查询快得多。
+class BangumiCollectionInfo {
+  const BangumiCollectionInfo({
+    this.epStatus,
+    this.type,
+    this.rate,
+    this.comment,
+  });
+
+  /// 已看正片集数（Bangumi `ep_status`）。
+  final int? epStatus;
+  final int? type;
+  final int? rate;
+  final String? comment;
+
+  static BangumiCollectionInfo? fromJson(Map<String, dynamic> json) {
+    final epStatus = asInt(json['ep_status'] ?? json['epStatus']);
+    return BangumiCollectionInfo(
+      epStatus: epStatus,
+      type: asInt(json['type']),
+      rate: asInt(json['rate']),
+      comment: asString(json['comment']),
+    );
   }
 }
 

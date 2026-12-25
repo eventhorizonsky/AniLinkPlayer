@@ -8,11 +8,15 @@ import '../data/settings_store.dart';
 import '../design/app_controls.dart';
 import '../design/app_dialog.dart';
 import '../design/app_menu.dart';
+import '../design/app_sheet.dart';
 import '../models/paged.dart';
 import '../models/user_profile.dart';
 import '../theme.dart' show AppThemeMode;
+import '../widgets/avatar_editor_sheet.dart';
+import '../widgets/bangumi_binding_sheet.dart';
 import '../widgets/login_sheet.dart';
 import '../widgets/skeleton.dart';
+import '../widgets/user_avatar.dart';
 import 'about_settings_page.dart';
 import 'downloads_page.dart';
 import 'follows_page.dart';
@@ -25,7 +29,7 @@ import 'theme_settings_page.dart';
 /// 「我的」页。
 ///
 /// 布局参考 novelia 的个人页：
-/// 账号卡（角色、用户名、账号操作、头像、账号权限）→ 两张主功能卡
+/// 账号卡（角色、用户名、邮箱、Bangumi 绑定、账号操作、头像）→ 两张主功能卡
 /// （观看历史 / 下载管理）→ 三宫格快捷入口 → 偏好与数据 → 帮助与关于。
 /// 宽屏（≥840dp）自动切成左右两栏，避免卡片被拉成很宽的一条。
 class ProfileOverviewPage extends StatefulWidget {
@@ -37,9 +41,9 @@ class ProfileOverviewPage extends StatefulWidget {
 
 class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
   UserInfo? _user;
+  BangumiBindingStatus? _bangumiStatus;
   ProfileStats _stats = const ProfileStats();
   bool _loading = true;
-  bool _permissionsExpanded = false;
 
   @override
   void initState() {
@@ -53,8 +57,9 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
 
     final scope = AppScope.of(context);
     final api = scope.api;
+    final loggedIn = scope.auth.value.isLoggedIn;
 
-    // 五项并发、各自兜底：任意一项失败不该让整页空白。
+    // 六项并发、各自兜底：任意一项失败不该让整页空白。
     final results = await Future.wait<Object?>([
       api.fetchCurrentUser().then<Object?>(
         (value) => value,
@@ -73,6 +78,12 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
         (value) => value,
         onError: (Object _) => null,
       ),
+      loggedIn
+          ? api.fetchBangumiBindingStatus().then<Object?>(
+              (value) => value,
+              onError: (Object _) => null,
+            )
+          : Future<Object?>.value(null),
     ]);
     if (!mounted) return;
 
@@ -80,6 +91,7 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
 
     setState(() {
       _user = results[0] as UserInfo?;
+      _bangumiStatus = results[5] as BangumiBindingStatus?;
       _stats = ProfileStats(
         follows: count(results[1]),
         history: count(results[2]),
@@ -269,6 +281,8 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
             ],
           ),
           const SizedBox(height: 12),
+          _buildBangumiBindingRow(theme, loggedIn, user),
+          const SizedBox(height: 12),
           if (!loggedIn)
             SizedBox(
               width: double.infinity,
@@ -276,9 +290,7 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
                 onPressed: () => unawaited(_login()),
                 child: const Text('登录 / 注册'),
               ),
-            )
-          else
-            _buildPermissions(theme, user),
+            ),
         ],
       ),
     );
@@ -311,136 +323,151 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
 
   Widget _buildAvatar(ThemeData theme, UserInfo? user) {
     final scheme = theme.colorScheme;
-    return Container(
-      width: 84,
-      height: 84,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(28),
-      ),
-      child: Text(
-        user?.initial ?? '用',
-        style: TextStyle(
-          fontSize: 32,
-          fontWeight: FontWeight.w700,
-          color: scheme.onPrimaryContainer,
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        UserAvatarView(
+          url: user?.avatarUrl,
+          initial: user?.initial ?? '用',
+          size: 84,
+          radius: 28,
+          semanticLabel: user == null
+              ? '用户头像'
+              : '修改头像，当前为${user.avatarSourceLabel}',
+          onTap: () => unawaited(_openAvatarEditor()),
         ),
-      ),
+        if (user != null)
+          Positioned(
+            right: -4,
+            bottom: -4,
+            child: IgnorePointer(
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: scheme.surface, width: 2),
+                ),
+                child: Icon(
+                  M3EIcons.photo_camera_rounded,
+                  size: 14,
+                  color: scheme.onPrimary,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
-  Widget _buildPermissions(ThemeData theme, UserInfo? user) {
+  Widget _buildBangumiBindingRow(
+    ThemeData theme,
+    bool loggedIn,
+    UserInfo? user,
+  ) {
     final scheme = theme.colorScheme;
-    final active = user?.isActive != false;
-    final bangumiBound = user?.bangumiBound == true;
+    final status = _bangumiStatus;
+    final bound = status?.bound == true || user?.bangumiBound == true;
+    final String subtitle;
+    if (!loggedIn) {
+      subtitle = '登录后可绑定 Bangumi，同步收藏与已看状态';
+    } else if (status == null) {
+      subtitle = '正在检查 Bangumi 绑定状态…';
+    } else if (bound) {
+      final name = status.displayName;
+      subtitle = '已绑定 $name · 收藏与已看状态同步';
+    } else {
+      subtitle = '未绑定 · 点击使用 Access Token 绑定';
+    }
+    final badge = !loggedIn ? '去登录' : (bound ? '已绑定' : '未绑定');
+    final badgeBg = bound
+        ? scheme.tertiaryContainer
+        : scheme.surfaceContainerHighest;
+    final badgeFg = bound
+        ? scheme.onTertiaryContainer
+        : scheme.onSurfaceVariant;
+
     return Material(
       color: scheme.surfaceContainer,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          InkWell(
-            onTap: () =>
-                setState(() => _permissionsExpanded = !_permissionsExpanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Icon(
-                    M3EIcons.verified_user_rounded,
-                    size: 18,
-                    color: scheme.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '账号权限',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  AnimatedRotation(
-                    turns: _permissionsExpanded ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 180),
-                    child: Icon(
-                      M3EIcons.expand_more_rounded,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+      child: InkWell(
+        onTap: () => unawaited(_openBangumiBinding()),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  M3EIcons.link_rounded,
+                  size: 20,
+                  color: scheme.onPrimaryContainer,
+                ),
               ),
-            ),
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 180),
-            alignment: Alignment.topCenter,
-            child: _permissionsExpanded
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: Column(
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Divider(
-                          height: 1,
-                          color: scheme.outlineVariant.withValues(alpha: 0.5),
+                        Text(
+                          'Bangumi',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        const SizedBox(height: 10),
-                        _permissionRow(
-                          theme,
-                          label: '账号状态',
-                          value: active ? '正常' : '受限',
-                          available: active,
-                        ),
-                        const SizedBox(height: 8),
-                        _permissionRow(
-                          theme,
-                          label: 'Bangumi 绑定',
-                          value: bangumiBound ? '已绑定' : '未绑定',
-                          available: bangumiBound,
-                        ),
-                        const SizedBox(height: 8),
-                        _permissionRow(
-                          theme,
-                          label: '追番同步',
-                          value: '可用',
-                          available: true,
+                        const SizedBox(width: 7),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: badgeBg,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            badge,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: badgeFg,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 10.5,
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  )
-                : const SizedBox(width: double.infinity),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                M3EIcons.chevron_right_rounded,
+                size: 20,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
-    );
-  }
-
-  Widget _permissionRow(
-    ThemeData theme, {
-    required String label,
-    required String value,
-    required bool available,
-  }) {
-    final scheme = theme.colorScheme;
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
-        Icon(
-          available
-              ? M3EIcons.check_circle_rounded
-              : M3EIcons.lock_outline_rounded,
-          size: 18,
-          color: available ? scheme.primary : scheme.onSurfaceVariant,
-        ),
-        const SizedBox(width: 4),
-        Text(
-          value,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: available ? scheme.onSurface : scheme.onSurfaceVariant,
-          ),
-        ),
-      ],
     );
   }
 
@@ -805,9 +832,45 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _openAvatarEditor() async {
+    var user = _user;
+    if (user == null) {
+      if (AppScope.of(context).auth.value.isLoggedIn) {
+        await _load();
+      } else {
+        await _login();
+      }
+      if (!mounted) return;
+      user = _user;
+      if (user == null) return;
+    }
+    final targetUser = user;
+    await showAppSheet<void>(
+      context: context,
+      builder: (_) => AvatarEditorSheet(
+        user: targetUser,
+        onUserChanged: (updated) {
+          if (mounted) setState(() => _user = updated);
+        },
+      ),
+    );
+  }
+
+  Future<void> _openBangumiBinding() async {
+    if (!AppScope.of(context).auth.value.isLoggedIn) {
+      await _login();
+      if (!mounted || !AppScope.of(context).auth.value.isLoggedIn) return;
+    }
+    await showAppSheet<void>(
+      context: context,
+      builder: (_) => BangumiBindingSheet(initialStatus: _bangumiStatus),
+    );
+    if (mounted) unawaited(_load());
+  }
+
   Future<void> _login() async {
     await showLoginSheet(context);
-    if (mounted) unawaited(_load());
+    if (mounted) await _load();
   }
 
   Future<void> _logout() async {
@@ -821,7 +884,6 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
     if (confirmed != true || !mounted) return;
     await AppScope.of(context).auth.logout();
     if (mounted) {
-      setState(() => _permissionsExpanded = false);
       unawaited(_load());
     }
   }

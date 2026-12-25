@@ -392,7 +392,7 @@ class _PlayerSettingsListViewState extends State<PlayerSettingsListView> {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                   headline: '更多播放器设置',
-                  supportingText: '缓存 · 跳过片头 · 多版本 · 音频',
+                  supportingText: '缓存 · 字幕样式 · 多版本 · 音频',
                   trailing: Icon(
                     M3EIcons.chevron_right_rounded,
                     size: 20,

@@ -88,26 +88,6 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
               value: settings.highContrastDark,
               onChanged: (value) => settings.copyWith(highContrastDark: value),
             ),
-            _switchTile(
-              store,
-              settings,
-              icon: M3EIcons.auto_awesome_rounded,
-              title: '条目详情页使用动态主题',
-              subtitle: '根据封面生成强调色，标题与按钮跟随番剧配色',
-              value: settings.detailDynamicTheme,
-              onChanged: (value) =>
-                  settings.copyWith(detailDynamicTheme: value),
-            ),
-            _switchTile(
-              store,
-              settings,
-              icon: M3EIcons.gradient_rounded,
-              title: '条目详情页动态渐变背景',
-              subtitle: '根据封面生成动态渐变背景。开启后可能导致设备发热和耗电增加',
-              value: settings.detailDynamicGradient,
-              onChanged: (value) =>
-                  settings.copyWith(detailDynamicGradient: value),
-            ),
           ],
         );
       },

@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:anilink_player_demo/data/player_settings.dart';
 import 'package:anilink_player_demo/player/playback_controller.dart';
@@ -16,10 +16,6 @@ void main() {
       const settings = PlayerSettings();
       expect(settings.cacheSizeMb, 200);
       expect(settings.cacheTimeSeconds, 120);
-    });
-
-    test('「下一集」提前 30 秒显示（同 Yamby）', () {
-      expect(const PlayerSettings().showNextEpisodeSeconds, 30);
     });
 
     test('长按倍率默认 3.0x（本项目沿用 Animeko 的取值）', () {
@@ -89,6 +85,18 @@ void main() {
     test('空 JSON 得到默认配置', () {
       final restored = PlayerSettings.fromJson(const {});
       expect(restored.seekForwardSeconds, 20);
+      expect(restored.cacheSizeMb, 200);
+    });
+
+    test('旧版本保存的跳过片头片尾字段会被安全忽略', () {
+      final restored = PlayerSettings.fromJson({
+        'showSkipIntroButton': true,
+        'autoSkipIntro': true,
+        'clientSkipIntroSeconds': 90,
+        'showNextEpisodeSeconds': 30,
+      });
+      // 字段已整体移除；旧配置仍然可以正常加载，不影响其他设置。
+      expect(restored.showChapterButton, isTrue);
       expect(restored.cacheSizeMb, 200);
     });
   });

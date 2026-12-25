@@ -5,6 +5,7 @@ import 'package:anilink_player_demo/design/app_controls.dart';
 import 'package:anilink_player_demo/theme.dart';
 import 'package:anilink_player_demo/widgets/update_dialog.dart';
 import 'package:anilink_player_demo/widgets/animated_tab_stack.dart';
+import 'package:anilink_player_demo/widgets/user_avatar.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -154,6 +155,55 @@ void main() {
     index.value = 0;
     await tester.pumpAndSettle();
     expect(find.text('a:1'), findsOneWidget);
+  });
+
+  testWidgets('下拉刷新使用无阴影的标准 Material 指示器', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(
+          brightness: Brightness.light,
+          accent: AccentPreset.ember,
+        ),
+        home: Scaffold(
+          body: AppRefreshIndicator(
+            onRefresh: () async {},
+            child: ListView(
+              children: const [SizedBox(height: 600, child: Text('内容'))],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final indicator = tester.widget<RefreshIndicator>(
+      find.byType(RefreshIndicator),
+    );
+    expect(indicator.elevation, 0);
+    expect(indicator.backgroundColor, isNotNull);
+    expect(find.byType(M3ERefreshIndicator), findsNothing);
+  });
+
+  testWidgets('用户头像未设置时回退为用户名首字母', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(
+          brightness: Brightness.light,
+          accent: AccentPreset.ember,
+        ),
+        home: const Scaffold(
+          body: Center(
+            child: UserAvatarView(
+              url: null,
+              initial: 'alice',
+              size: 64,
+              radius: 16,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('A'), findsOneWidget);
   });
 }
 

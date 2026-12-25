@@ -26,7 +26,6 @@ import '../models/bangumi_comment.dart';
 import '../models/episode_item.dart';
 import '../models/user_profile.dart';
 import '../utils/breakpoints.dart';
-import '../utils/cover_palette.dart';
 import '../utils/motion.dart';
 import '../widgets/blurred_backdrop.dart';
 import '../widgets/episode_picker_sheet.dart';
@@ -116,6 +115,9 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
   /// 内容区当Tab = 分集 = 评论
   int _sectionTab = 0;
 
+  /// 详情页选集的展示方式：横向封面卡片 / 紧凑数字网格。
+  _EpisodeViewMode _episodeViewMode = _EpisodeViewMode.cards;
+
   /// 评论分页状态
   List<BangumiComment> _comments = const [];
   int _commentTotal = 0;
@@ -136,9 +138,6 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
 
   /// Bangumi 账号里标记「看过」的集数（1-based 正片集号）。
   Set<int> _bangumiWatchedNumbers = const {};
-
-  /// 封面取色（详情页动态主渐变背景用）
-  CoverPalette? _palette;
 
   /// 已缓存的下载条目（从下载中心进来时非空）
   CachedAnime? _cache;
@@ -241,7 +240,6 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
         _loading = false;
         _error = null;
       });
-      unawaited(_extractPalette(preview.imageUrl));
     } else {
       setState(() {
         _loading = true;
@@ -258,7 +256,6 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
         _episodes = _episodesFromCache(cached);
         _loading = false;
       });
-      unawaited(_extractPalette(detail.imageUrl));
       return;
     }
 
@@ -327,8 +324,6 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
       if (detail == null) _error = '详情加载失败';
     });
 
-    if (detail != null) unawaited(_extractPalette(detail.imageUrl));
-
     final localAnimeId = _animeId;
     if (localAnimeId != null && !_offline) {
       unawaited(_loadAutoFillDownloads(localAnimeId));
@@ -391,14 +386,6 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
     );
   }
 
-  Future<void> _extractPalette(String? imageUrl) async {
-    final settings = AppScope.of(context).settings.value;
-    if (!settings.detailDynamicTheme && !settings.detailDynamicGradient) return;
-    final palette = await extractCoverPalette(imageUrl);
-    if (!mounted) return;
-    setState(() => _palette = palette);
-  }
-
   // ---------------------------------------------------------------------------
   // 追番（写操作
   // ---------------------------------------------------------------------------
@@ -437,7 +424,7 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
     if (animeId == null || picked == FollowStatus.dropped) return;
     final scope = AppScope.of(context);
     setState(() => _followLoading = true);
-    final ok = await scope.api.followAnime(
+    final result = await scope.api.followAnime(
       animeId: animeId,
       status: picked,
       animeTitle: _detail?.primaryTitle ?? widget.fallbackTitle,
@@ -447,9 +434,25 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
     if (!mounted) return;
     setState(() {
       _followLoading = false;
-      if (ok) _followStatus = picked;
+      if (result.success) _followStatus = picked;
     });
-    _toast(ok ? '已加入「${picked.label}」' : '追番失败，请稍后重试');
+    if (!result.success) {
+      _toast(result.error ?? '追番失败，请稍后重试');
+      return;
+    }
+    if (result.autoFillTriggered) {
+      // 后端已为这部番启动自动补全。和网页端一致，用一次明确的提示框
+      // 取代普通成功 Toast，避免用户错过「后台正在补全」这一信息。
+      unawaited(_loadAutoFillDownloads(animeId));
+      await showAppNotice(
+        context,
+        title: '已为你启动资源补全',
+        message: result.autoFillMessage ?? '检测到当前资源有缺漏，后台已开始自动补全缺失剧集。',
+        icon: M3EIcons.cloud_download_rounded,
+      );
+      return;
+    }
+    _toast('已加入「${picked.label}」');
   }
 
   /// 长按追番按钮：打开状态弹窗。
@@ -1278,15 +1281,6 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
   /// 也让右栏保持通栏（选集/评论需要宽度）
   Widget _buildLeftPane(ThemeData theme, AnimeDetail detail, String? cover) {
     final topInset = MediaQuery.paddingOf(context).top;
-    final settings = AppScope.of(context).settings.value;
-    final usePalette =
-        (settings.detailDynamicGradient || settings.detailDynamicTheme) &&
-        _palette != null;
-    final tint = usePalette
-        ? _palette!.primary.withValues(
-            alpha: settings.detailDynamicGradient ? 0.22 : 0.14,
-          )
-        : null;
 
     return Stack(
       children: [
@@ -1294,7 +1288,6 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
           child: BlurredBackdrop(
             imageUrl: cover,
             blur: 1.0,
-            tint: tint,
             // 左栏是「图上压白字」，需要暗底
             forceDarkScrim: true,
             // 左栏是通高的侧栏，内容在它内部独立滚动
@@ -1347,15 +1340,6 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
   /// 才收尾，与页面背景同色，看不出边界
   Widget _buildHeaderStack(ThemeData theme, AnimeDetail detail, String? cover) {
     final topInset = MediaQuery.of(context).padding.top;
-    final settings = AppScope.of(context).settings.value;
-    final usePalette =
-        (settings.detailDynamicGradient || settings.detailDynamicTheme) &&
-        _palette != null;
-    final tint = usePalette
-        ? _palette!.primary.withValues(
-            alpha: settings.detailDynamicGradient ? 0.22 : 0.14,
-          )
-        : null;
 
     return Stack(
       key: _headerKey,
@@ -1365,7 +1349,6 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
             imageUrl: cover,
             // 1.0 而不是之前的 28/30：sigma 由容器短边算出（见组件注释）
             blur: 1.0,
-            tint: tint,
             // 头部压的*白字**（标评分/连载信息），必须压在暗底上
             // 不强制的话浅色主题会压白，白字直接消失
             forceDarkScrim: true,
@@ -1647,55 +1630,77 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (hasResume && !_offline) ...[
-            AppButton.outlined(
-              onPressed: () => unawaited(_playFromStart()),
-              decoration: M3EButtonDecoration(
-                minimumSize: const Size(0, 44),
-                // 压在模糊封面背景上，用半透明 + 白字保证可读性
-                foregroundColor: const WidgetStatePropertyAll(Colors.white),
-                backgroundColor: WidgetStatePropertyAll(
-                  Colors.black.withValues(alpha: 0.30),
+          Row(
+            children: [
+              if (hasResume && !_offline) ...[
+                AppButton.outlined(
+                  onPressed: () => unawaited(_playFromStart()),
+                  decoration: M3EButtonDecoration(
+                    minimumSize: const Size(0, 44),
+                    // 压在模糊封面背景上，用半透明 + 白字保证可读性
+                    foregroundColor: const WidgetStatePropertyAll(Colors.white),
+                    backgroundColor: WidgetStatePropertyAll(
+                      Colors.black.withValues(alpha: 0.30),
+                    ),
+                    side: WidgetStatePropertyAll(
+                      BorderSide(color: Colors.white.withValues(alpha: 0.34)),
+                    ),
+                  ),
+                  child: const Text('从头', style: TextStyle(fontSize: 13)),
                 ),
-                side: WidgetStatePropertyAll(
-                  BorderSide(color: Colors.white.withValues(alpha: 0.34)),
+                const SizedBox(width: 8),
+              ],
+              // 播放主入口已移到右下角悬浮按钮；这里只保留追番/下载入口
+              Expanded(
+                child: _offline
+                    ? AppButton.icon(
+                        style: M3EButtonStyle.outlined,
+                        onPressed: () => unawaited(
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const DownloadsPage(),
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(M3EIcons.folder_rounded, size: 18),
+                        label: const Text(
+                          '下载中心',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                        decoration: M3EButtonDecoration(
+                          minimumSize: const Size(0, 44),
+                          foregroundColor: const WidgetStatePropertyAll(
+                            Colors.white,
+                          ),
+                          backgroundColor: WidgetStatePropertyAll(
+                            Colors.black.withValues(alpha: 0.30),
+                          ),
+                          side: WidgetStatePropertyAll(
+                            BorderSide(
+                              color: Colors.white.withValues(alpha: 0.34),
+                            ),
+                          ),
+                        ),
+                      )
+                    : _followButton(theme, follow),
+              ),
+            ],
+          ),
+          if (!_offline)
+            Padding(
+              padding: const EdgeInsets.only(left: 2, top: 6),
+              child: Text(
+                '长按追番 / 取消追番可修改追番详细状态',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.white.withValues(alpha: 0.78),
+                  shadows: const [Shadow(color: Colors.black54, blurRadius: 6)],
                 ),
               ),
-              child: const Text('从头', style: TextStyle(fontSize: 13)),
             ),
-            const SizedBox(width: 8),
-          ],
-          // 播放主入口已移到右下角悬浮按钮；这里只保留追番/下载入口
-          Expanded(
-            child: _offline
-                ? AppButton.icon(
-                    style: M3EButtonStyle.outlined,
-                    onPressed: () => unawaited(
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const DownloadsPage(),
-                        ),
-                      ),
-                    ),
-                    icon: const Icon(M3EIcons.folder_rounded, size: 18),
-                    label: const Text('下载中心', style: TextStyle(fontSize: 13)),
-                    decoration: M3EButtonDecoration(
-                      minimumSize: const Size(0, 44),
-                      foregroundColor: const WidgetStatePropertyAll(
-                        Colors.white,
-                      ),
-                      backgroundColor: WidgetStatePropertyAll(
-                        Colors.black.withValues(alpha: 0.30),
-                      ),
-                      side: WidgetStatePropertyAll(
-                        BorderSide(color: Colors.white.withValues(alpha: 0.34)),
-                      ),
-                    ),
-                  )
-                : _followButton(theme, follow),
-          ),
         ],
       ),
     );
@@ -1868,6 +1873,8 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
                         ),
                       ),
                     const Spacer(),
+                    _buildEpisodeViewToggle(theme),
+                    const SizedBox(width: 4),
                     Text(
                       '共 ${groups.length} 集',
                       style: TextStyle(
@@ -1885,40 +1892,80 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
                   ],
                 ),
               ),
-              SizedBox(
-                height: 96,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
+              if (_episodeViewMode == _EpisodeViewMode.cards)
+                SizedBox(
+                  height: 96,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: groups.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final group = groups[index];
+                      final downloaded = group.items.any(
+                        (e) => cachedIds.contains(e.id),
+                      );
+                      final downloading = group.items.any(
+                        (e) => manager.isEpisodeDownloading(e.id),
+                      );
+                      return _EpisodeCard(
+                        group: group,
+                        cover: cover,
+                        watched: _bangumiWatchedNumbers.contains(group.number),
+                        current:
+                            _currentEpisodeId != null &&
+                            group.items.any((e) => e.id == _currentEpisodeId),
+                        downloaded: downloaded,
+                        downloading: downloading,
+                        onTap: () => unawaited(_onEpisodeTap(group)),
+                        // 长按单集下载：不用点进版本选择面板再找按钮
+                        // 也不占卡片上宝贵的视觉空间
+                        onLongPress: _offline || downloaded
+                            ? null
+                            : () => unawaited(_downloadGroup(group)),
+                      );
+                    },
+                  ),
+                )
+              else
+                Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: groups.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final group = groups[index];
-                    final downloaded = group.items.any(
-                      (e) => cachedIds.contains(e.id),
-                    );
-                    final downloading = group.items.any(
-                      (e) => manager.isEpisodeDownloading(e.id),
-                    );
-                    return _EpisodeCard(
-                      group: group,
-                      cover: cover,
-                      watched: _bangumiWatchedNumbers.contains(group.number),
-                      current:
-                          _currentEpisodeId != null &&
-                          group.items.any((e) => e.id == _currentEpisodeId),
-                      downloaded: downloaded,
-                      downloading: downloading,
-                      onTap: () => unawaited(_onEpisodeTap(group)),
-                      // 长按单集下载：不用点进版本选择面板再找按钮
-                      // 也不占卡片上宝贵的视觉空间
-                      onLongPress: _offline || downloaded
-                          ? null
-                          : () => unawaited(_downloadGroup(group)),
-                    );
-                  },
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 62,
+                          mainAxisExtent: 54,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                        ),
+                    itemCount: groups.length,
+                    itemBuilder: (context, index) {
+                      final group = groups[index];
+                      final downloaded = group.items.any(
+                        (e) => cachedIds.contains(e.id),
+                      );
+                      final downloading = group.items.any(
+                        (e) => manager.isEpisodeDownloading(e.id),
+                      );
+                      return _EpisodeGridTile(
+                        group: group,
+                        watched: _bangumiWatchedNumbers.contains(group.number),
+                        current:
+                            _currentEpisodeId != null &&
+                            group.items.any((e) => e.id == _currentEpisodeId),
+                        downloaded: downloaded,
+                        downloading: downloading,
+                        onTap: () => unawaited(_onEpisodeTap(group)),
+                        onLongPress: _offline || downloaded
+                            ? null
+                            : () => unawaited(_downloadGroup(group)),
+                      );
+                    },
+                  ),
                 ),
-              ),
               if (!_offline)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
@@ -1936,6 +1983,75 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildEpisodeViewToggle(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildEpisodeViewButton(
+            theme,
+            icon: M3EIcons.view_carousel_rounded,
+            tooltip: '卡片视图',
+            selected: _episodeViewMode == _EpisodeViewMode.cards,
+            onTap: () =>
+                setState(() => _episodeViewMode = _EpisodeViewMode.cards),
+          ),
+          _buildEpisodeViewButton(
+            theme,
+            icon: M3EIcons.grid_view_rounded,
+            tooltip: '网格视图',
+            selected: _episodeViewMode == _EpisodeViewMode.grid,
+            onTap: () =>
+                setState(() => _episodeViewMode = _EpisodeViewMode.grid),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEpisodeViewButton(
+    ThemeData theme, {
+    required IconData icon,
+    required String tooltip,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final scheme = theme.colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: tooltip,
+        child: Material(
+          color: selected ? scheme.primaryContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              width: 30,
+              height: 28,
+              child: Icon(
+                icon,
+                size: 17,
+                color: selected
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -2566,6 +2682,123 @@ class _EpisodeGroup {
 
   /// 播出日期 `M/D`
   final String? airDate;
+}
+
+enum _EpisodeViewMode { cards, grid }
+
+/// 选集网格里的紧凑数字按钮（对齐 Bangumi 详情页的小方块章节样式）。
+class _EpisodeGridTile extends StatelessWidget {
+  const _EpisodeGridTile({
+    required this.group,
+    required this.current,
+    required this.onTap,
+    this.downloaded = false,
+    this.downloading = false,
+    this.watched = false,
+    this.onLongPress,
+  });
+
+  final _EpisodeGroup group;
+  final bool current;
+  final bool downloaded;
+  final bool downloading;
+  final bool watched;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final multiple = group.items.length > 1;
+    final title = (group.title ?? '').trim();
+    final semantic = [
+      '第 ${group.number} 话',
+      if (title.isNotEmpty) title,
+      if (current) '正在播放',
+      if (watched) '看过',
+      if (downloaded) '已缓存',
+      if (downloading) '下载中',
+      if (multiple) '${group.items.length} 个版本',
+    ].join('，');
+    final indicatorColor = current
+        ? scheme.onPrimary.withValues(alpha: 0.82)
+        : watched
+        ? scheme.tertiary
+        : downloading
+        ? scheme.secondary
+        : downloaded
+        ? scheme.primary
+        : Colors.transparent;
+
+    return Tooltip(
+      message: title.isEmpty
+          ? '第 ${group.number} 话'
+          : '第 ${group.number} 话 · $title',
+      child: Semantics(
+        button: true,
+        selected: current,
+        label: semantic,
+        child: Material(
+          color: current ? scheme.primary : scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: Stack(
+              children: [
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 2, 4, 7),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${group.number}',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: current ? scheme.onPrimary : scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (multiple)
+                  Positioned(
+                    top: 4,
+                    right: 5,
+                    child: Text(
+                      '×${group.items.length}',
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        height: 1,
+                        fontWeight: FontWeight.w700,
+                        color: current
+                            ? scheme.onPrimary.withValues(alpha: 0.82)
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: 7,
+                  right: 7,
+                  bottom: 5,
+                  child: Container(
+                    height: 2,
+                    decoration: BoxDecoration(
+                      color: indicatorColor,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 加载中的头部占位条（标题下方的元信息位置）
