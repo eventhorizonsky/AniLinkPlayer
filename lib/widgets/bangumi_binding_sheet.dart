@@ -68,7 +68,6 @@ class _BangumiBindingSheetState extends State<BangumiBindingSheet> {
         _status = status;
         _loading = false;
       });
-      widget.onChanged?.call(status);
     } on AniLinkApiException catch (error) {
       if (!mounted) return;
       setState(() => _loading = false);

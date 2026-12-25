@@ -28,9 +28,12 @@ class UpdateController extends ChangeNotifier {
 
   static const String _skippedVersionKey = 'update_skipped_version';
   static const String _lastAutoCheckKey = 'update_last_auto_check_ms';
+  static const String _lastAutoCheckVersionKey =
+      'update_last_auto_check_version';
 
-  /// 自动检查的节流窗口：启动/回到前台时，一天最多自动查一次。
-  static const Duration autoCheckInterval = Duration(hours: 24);
+  /// 自动检查的节流窗口：启动/回到前台时每小时最多自动查一次。
+  /// 每次升级到新版本后节流自动重置，避免旧版本的检查时间挡住新版本的提示。
+  static const Duration autoCheckInterval = Duration(hours: 1);
 
   final Future<UpdateInfo?> Function(String currentVersion) _checker;
   final DateTime Function() _now;
@@ -76,9 +79,13 @@ class UpdateController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       skippedVersion = prefs.getString(_skippedVersionKey);
-      final millis = prefs.getInt(_lastAutoCheckKey);
-      if (millis != null) {
-        lastAutoCheckAt = DateTime.fromMillisecondsSinceEpoch(millis);
+      // 旧版本留下的时间戳没有版本标记，或标记与当前版本不同：
+      // 都视为尚未检查，让升级后的首次启动可以立即检查更新。
+      if (prefs.getString(_lastAutoCheckVersionKey) == currentVersion) {
+        final millis = prefs.getInt(_lastAutoCheckKey);
+        if (millis != null) {
+          lastAutoCheckAt = DateTime.fromMillisecondsSinceEpoch(millis);
+        }
       }
     } on Object {
       // 偏好不可用时仍允许本次会话检查更新。
@@ -114,16 +121,19 @@ class UpdateController extends ChangeNotifier {
     return checkPhase == UpdateCheckPhase.available ? latest : null;
   }
 
-  /// 启动/回到前台时的自动检查：受每日节流、自动检查开关与「跳过此版本」约束。
+  /// 启动/回到前台时的自动检查：受每小时节流、自动检查开关与「跳过此版本」约束。
   Future<bool> autoCheckIfDue({required bool enabled}) async {
     await initialize();
     if (!enabled || isBusy) return false;
     final now = _now();
     final last = lastAutoCheckAt;
     if (last != null && now.difference(last) < autoCheckInterval) return false;
+    await checkForUpdates();
+    // 请求失败（断网、限流、超时）不消耗今天的自动检查机会，
+    // 否则一次启动时的网络抖动会让自动更新整整一天不再尝试。
+    if (checkPhase == UpdateCheckPhase.failed) return false;
     lastAutoCheckAt = now;
     unawaited(_persistLastAutoCheck(now));
-    await checkForUpdates();
     return checkPhase == UpdateCheckPhase.available &&
         latest != null &&
         !isSkipped;
@@ -133,6 +143,7 @@ class UpdateController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_lastAutoCheckKey, time.millisecondsSinceEpoch);
+      await prefs.setString(_lastAutoCheckVersionKey, currentVersion);
     } on Object {
       // 节流时间写不进去最多导致下次启动再查一次。
     }

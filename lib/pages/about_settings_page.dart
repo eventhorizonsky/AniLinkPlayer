@@ -180,7 +180,7 @@ class _AboutSettingsPaneState extends State<AboutSettingsPane> {
                 _AboutRow(
                   icon: M3EIcons.autorenew_rounded,
                   title: '自动检查更新',
-                  subtitle: '启动后和回到前台时每天检查一次',
+                  subtitle: '启动后和回到前台时自动检查（每小时最多一次）',
                   trailing: AppSwitch(
                     value: settings.autoCheckUpdates,
                     onChanged: store == null

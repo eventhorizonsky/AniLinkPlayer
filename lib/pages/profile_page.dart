@@ -810,7 +810,6 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
 
   Future<void> _openPage(WidgetBuilder builder) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: builder));
-    if (mounted) unawaited(_load());
   }
 
   Future<void> _openSettings() async {
@@ -847,6 +846,9 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
     final targetUser = user;
     await showAppSheet<void>(
       context: context,
+      // 面板自带标题栏与关闭按钮；禁止 M3E 的整屏头，否则拉满时会多出
+      // 一条空白标题区和一个重复的橙色关闭按钮。
+      expandable: false,
       builder: (_) => AvatarEditorSheet(
         user: targetUser,
         onUserChanged: (updated) {
@@ -861,11 +863,16 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
       await _login();
       if (!mounted || !AppScope.of(context).auth.value.isLoggedIn) return;
     }
+    var changed = false;
     await showAppSheet<void>(
       context: context,
-      builder: (_) => BangumiBindingSheet(initialStatus: _bangumiStatus),
+      expandable: false,
+      builder: (_) => BangumiBindingSheet(
+        initialStatus: _bangumiStatus,
+        onChanged: (_) => changed = true,
+      ),
     );
-    if (mounted) unawaited(_load());
+    if (mounted && changed) unawaited(_load());
   }
 
   Future<void> _login() async {
