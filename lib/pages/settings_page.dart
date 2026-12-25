@@ -138,6 +138,32 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           SettingsSplitEntry(
+            icon: M3EIcons.sync_rounded,
+            title: 'Bangumi 已看加载提示',
+            subtitle: settings.showBangumiWatchedLoading
+                ? '详情页左下角显示加载胶囊'
+                : '已关闭',
+            builder: (_) => ValueListenableBuilder<AppSettings>(
+              valueListenable: store,
+              builder: (context, settings, _) => SettingsSwitchPane(
+                children: [
+                  SettingsPaneSwitch(
+                    icon: M3EIcons.sync_rounded,
+                    title: '显示 Bangumi 已看加载提示',
+                    subtitle:
+                        '详情页拉取 Bangumi 已看状态较慢时，在左下角显示不阻塞操作的加载胶囊；关闭后仍会正常加载已看标记',
+                    value: settings.showBangumiWatchedLoading,
+                    onChanged: (value) => unawaited(
+                      store.update(
+                        store.value.copyWith(showBangumiWatchedLoading: value),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SettingsSplitEntry(
             icon: M3EIcons.insights_rounded,
             title: '诊断面板',
             subtitle: '解码器、丢帧、缓冲等实时数据',

@@ -28,6 +28,7 @@ import '../models/user_profile.dart';
 import '../utils/breakpoints.dart';
 import '../utils/motion.dart';
 import '../widgets/blurred_backdrop.dart';
+import '../widgets/bangumi_watched_loading_chip.dart';
 import '../widgets/episode_picker_sheet.dart';
 import '../widgets/remote_image.dart';
 import '../widgets/tabs/comment_tab.dart';
@@ -64,6 +65,7 @@ class AnimeDetailPage extends StatefulWidget {
     this.offlineCache,
     this.fallbackCache,
     this.fallbackCoverUrl,
+    this.initialFollowStatus,
   }) : assert(
          animeId != null || bangumiSubjectId != null || offlineCache != null,
          'animeId / bangumiSubjectId / offlineCache 至少要有一个',
@@ -100,6 +102,9 @@ class AnimeDetailPage extends StatefulWidget {
   /// 的用户可能正在线、也可能断着网，同一个入口不该要求调用方先判断
   /// 拿不到网络数据就自动退化成离线视图，而不是甩一个「详情加载失败」
   final CachedAnime? fallbackCache;
+
+  /// 从追番列表进入时带入的当前追番状态，避免仅关联 Bangumi 的条目首帧显示成未追番。
+  final FollowStatus? initialFollowStatus;
 
   @override
   State<AnimeDetailPage> createState() => _AnimeDetailPageState();
@@ -138,6 +143,8 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
 
   /// Bangumi 账号里标记「看过」的集数（1-based 正片集号）。
   Set<int> _bangumiWatchedNumbers = const {};
+  bool _bangumiWatchedLoading = false;
+  int _bangumiWatchedSeq = 0;
 
   /// 已缓存的下载条目（从下载中心进来时非空）
   CachedAnime? _cache;
@@ -185,6 +192,9 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
   void initState() {
     super.initState();
     _cache = widget.offlineCache;
+    _followStatus = widget.initialFollowStatus == FollowStatus.dropped
+        ? null
+        : widget.initialFollowStatus;
     _scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_load()));
   }
@@ -286,10 +296,13 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
                 .fetchResumeFor(animeId)
                 .then<Object?>((value) => value, onError: (Object _) => null)
           : Future<Object?>.value(null),
-      // 追番状态（需登录）
-      animeId != null && scope.auth.value.isLoggedIn
-          ? api
-                .fetchFollowStatus(animeId)
+      // 追番状态（需登录）：有本地 animeId 时按 animeId 查，仅关联 Bangumi 时按 subjectId 查
+      scope.auth.value.isLoggedIn
+          ? (animeId != null
+                    ? api.fetchFollowStatus(animeId)
+                    : subjectId != null
+                    ? api.fetchFollowStatusBySubject(subjectId)
+                    : Future<FollowStatus?>.value(null))
                 .then<Object?>((value) => value, onError: (Object _) => null)
           : Future<Object?>.value(null),
     ]);
@@ -319,7 +332,11 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
       _resume = results[2] as PlayHistoryItem?;
       // 追番是二元状态：历史遗留的「抛弃」记录视同未追番。
       final rawFollow = results[3] as FollowStatus?;
-      _followStatus = rawFollow == FollowStatus.dropped ? null : rawFollow;
+      if (rawFollow != null) {
+        _followStatus = rawFollow == FollowStatus.dropped ? null : rawFollow;
+      } else if (animeId != null || widget.initialFollowStatus == null) {
+        _followStatus = null;
+      }
       _loading = false;
       if (detail == null) _error = '详情加载失败';
     });
@@ -348,14 +365,22 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
   }
 
   Future<void> _loadBangumiWatched(int animeId) async {
-    final watched = await AppScope.of(context).api
-        .fetchAnimeWatchedEpisodes(animeId);
-    if (!mounted || watched == null) return;
-    if (watched.length == _bangumiWatchedNumbers.length &&
-        watched.containsAll(_bangumiWatchedNumbers)) {
-      return;
+    final seq = ++_bangumiWatchedSeq;
+    if (mounted) setState(() => _bangumiWatchedLoading = true);
+    try {
+      final watched = await AppScope.of(context).api
+          .fetchAnimeWatchedEpisodes(animeId);
+      if (!mounted || seq != _bangumiWatchedSeq || watched == null) return;
+      if (watched.length == _bangumiWatchedNumbers.length &&
+          watched.containsAll(_bangumiWatchedNumbers)) {
+        return;
+      }
+      setState(() => _bangumiWatchedNumbers = watched);
+    } finally {
+      if (mounted && seq == _bangumiWatchedSeq) {
+        setState(() => _bangumiWatchedLoading = false);
+      }
     }
-    setState(() => _bangumiWatchedNumbers = watched);
   }
 
   /// 用缓存里的剧集表重建 [EpisodeItem] 列表
@@ -851,18 +876,36 @@ class _AnimeDetailPageState extends State<AnimeDetailPage> {
     final continueTarget = !_loading && _detail != null
         ? _continueTarget()
         : null;
+    final settings = AppScope.of(context).settings.value;
+    final showWatchedLoading =
+        _bangumiWatchedLoading &&
+        settings.showBangumiWatchedLoading &&
+        !_loading &&
+        _error == null;
     final scaffold = Scaffold(
       extendBodyBehindAppBar: true,
-      body: _loading
-          // 加载*不是**纯骨架：不画头部的话，Hero 在这一帧就不存在，
-          // 从列表进来的共享元素转场会直接失效
-          ? _buildLoadingShell(context)
-          : _error != null && _detail == null
-          ? _buildError(context)
-          : AppRefreshIndicator(
-              onRefresh: _load,
-              child: _buildContent(context),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: _loading
+                // 加载*不是**纯骨架：不画头部的话，Hero 在这一帧就不存在，
+                // 从列表进来的共享元素转场会直接失效
+                ? _buildLoadingShell(context)
+                : _error != null && _detail == null
+                ? _buildError(context)
+                : AppRefreshIndicator(
+                    onRefresh: _load,
+                    child: _buildContent(context),
+                  ),
+          ),
+          if (showWatchedLoading)
+            Positioned(
+              left: 16,
+              bottom: 16 + MediaQuery.paddingOf(context).bottom,
+              child: const BangumiWatchedLoadingChip(),
             ),
+        ],
+      ),
       floatingActionButton: continueTarget == null
           ? null
           : _buildContinueFab(context, continueTarget),

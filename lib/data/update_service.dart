@@ -127,7 +127,7 @@ class UpdateService {
     return '0.0.0';
   }
 
-  /// 关于页/更新弹窗显示的完整版本：`1.5.6 (5039)`。
+  /// 关于页/更新弹窗显示的完整版本：`1.5.7 (5040)`。
   static Future<String> currentVersionLabel() async {
     try {
       final info = await PackageInfo.fromPlatform();

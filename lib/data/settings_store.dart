@@ -23,6 +23,7 @@ class AppSettings {
     this.themeMode = AppThemeMode.system,
     this.useDynamicColor = false,
     this.highContrastDark = false,
+    this.showBangumiWatchedLoading = true,
     this.autoCheckUpdates = true,
     this.download = const DownloadPreference(),
   });
@@ -36,6 +37,7 @@ class AppSettings {
   final AppThemeMode themeMode;
   final bool useDynamicColor;
   final bool highContrastDark;
+  final bool showBangumiWatchedLoading;
   final bool autoCheckUpdates;
   final DownloadPreference download;
 
@@ -52,6 +54,7 @@ class AppSettings {
     AppThemeMode? themeMode,
     bool? useDynamicColor,
     bool? highContrastDark,
+    bool? showBangumiWatchedLoading,
     bool? autoCheckUpdates,
     DownloadPreference? download,
   }) {
@@ -68,6 +71,8 @@ class AppSettings {
       themeMode: themeMode ?? this.themeMode,
       useDynamicColor: useDynamicColor ?? this.useDynamicColor,
       highContrastDark: highContrastDark ?? this.highContrastDark,
+      showBangumiWatchedLoading:
+          showBangumiWatchedLoading ?? this.showBangumiWatchedLoading,
       autoCheckUpdates: autoCheckUpdates ?? this.autoCheckUpdates,
       download: download ?? this.download,
     );
@@ -114,6 +119,10 @@ class SettingsStore extends ValueNotifier<AppSettings> {
         themeMode: AppThemeMode.fromId(map['themeMode']?.toString()),
         useDynamicColor: asBool(map['useDynamicColor']),
         highContrastDark: asBool(map['highContrastDark']),
+        showBangumiWatchedLoading: asBool(
+          map['showBangumiWatchedLoading'],
+          fallback: true,
+        ),
         autoCheckUpdates: asBool(map['autoCheckUpdates'], fallback: true),
         download: DownloadPreference.fromJson(map['download']),
       );
@@ -172,6 +181,7 @@ class SettingsStore extends ValueNotifier<AppSettings> {
           'themeMode': next.themeMode.id,
           'useDynamicColor': next.useDynamicColor,
           'highContrastDark': next.highContrastDark,
+          'showBangumiWatchedLoading': next.showBangumiWatchedLoading,
           'autoCheckUpdates': next.autoCheckUpdates,
           'download': next.download.toJson(),
           'danmaku': {

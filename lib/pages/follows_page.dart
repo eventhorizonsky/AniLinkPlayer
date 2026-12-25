@@ -430,6 +430,7 @@ class _FollowsPageState extends State<FollowsPage> {
             heroTag: heroTagFor(animeId, _heroSurface),
             fallbackTitle: item.animeTitle,
             fallbackCoverUrl: item.imageUrl,
+            initialFollowStatus: item.status,
           ),
         ),
       );
@@ -445,6 +446,7 @@ class _FollowsPageState extends State<FollowsPage> {
             heroTag: heroTagFor(subjectId, _heroSurface),
             fallbackTitle: item.animeTitle,
             fallbackCoverUrl: item.imageUrl,
+            initialFollowStatus: item.status,
           ),
         ),
       );

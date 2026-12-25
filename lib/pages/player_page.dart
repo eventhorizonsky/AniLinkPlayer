@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/app_tappable.dart';
-import '../design/app_controls.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter/services.dart';
@@ -36,7 +35,6 @@ import '../models/anime_item.dart';
 import '../models/bangumi_comment.dart';
 import '../models/danmaku.dart';
 import '../models/episode_item.dart';
-import '../models/user_profile.dart';
 import '../player/danmaku_dispatcher.dart';
 import '../player/playback_controller.dart';
 import '../player/subtitle_script.dart';
@@ -130,10 +128,7 @@ class _PlayerPageState extends State<PlayerPage>
   List<EpisodeItem> _episodes = const [];
   List<BangumiComment> _subjectComments = const [];
   List<BangumiComment> _episodeComments = const [];
-  Set<String> _watchedEpisodeIds = const {};
   Set<String> _bangumiWatchedIds = const {};
-  Set<int> _bangumiWatchedPositions = const {};
-  bool _bangumiWatchedLoading = false;
   int _bangumiWatchedSeq = 0;
   bool _detailLoading = true;
   bool _subjectCommentsLoading = false;
@@ -473,15 +468,13 @@ class _PlayerPageState extends State<PlayerPage>
       return;
     }
 
-    // Bangumi 已看状态是页面上最慢的一段数据：先把精确接口发出去，
-    // 与详情/剧集并行，而不是等内容加载完才开始等它。
+    // Bangumi 已看标记必须来自 Bangumi 服务端确认的数据：先把接口发出去，
+    // 与详情/剧集并行，但不做任何本地乐观标记。
     final loggedIn = AppScope.of(context).auth.value.isLoggedIn;
     final watchSeq = ++_bangumiWatchedSeq;
-    Future<Set<int>?>? exactWatchedFuture;
-    if (loggedIn) {
-      if (mounted) setState(() => _bangumiWatchedLoading = true);
-      exactWatchedFuture = _api.fetchAnimeWatchedEpisodes(animeId);
-    }
+    final exactWatchedFuture = loggedIn
+        ? _api.fetchAnimeWatchedEpisodes(animeId)
+        : null;
 
     // 先把缓存画出来，再去请求。
     //
@@ -496,7 +489,6 @@ class _PlayerPageState extends State<PlayerPage>
           _detail = cache.toAnimeDetail();
           _episodes = cachedEpisodes;
           _detailLoading = false;
-          _watchedEpisodeIds = _computeWatched(cachedEpisodes);
         });
         _episodesFromCacheOnly = true;
       }
@@ -539,136 +531,50 @@ class _PlayerPageState extends State<PlayerPage>
       _detail = detail;
       _episodes = episodes;
       _detailLoading = false;
-      _watchedEpisodeIds = _computeWatched(episodes);
     });
 
-    // 「已看」标记也以服务端播放历史为准：本地 `ProgressStore` 只知道
-    // 这台设备看过什么，换机/清数据后整季会全部变回「未看」。
-    unawaited(_refreshWatchedFromServer(episodes));
     if (loggedIn && exactWatchedFuture != null) {
       unawaited(_applyBangumiWatched(episodes, exactWatchedFuture, watchSeq));
     }
   }
 
-  /// 同步 Bangumi 已看状态：先用轻量的单条收藏接口拿到 `ep_status`（已看集数）
-  /// 立刻点亮已看前缀，再让 `watched-episodes` 的精确结果在后台补齐。
+  /// 拉取 Bangumi 返回的精确已看集数，并映射到本地剧集 id。
   ///
-  /// 官方客户端 czy0729/Bangumi 读取单条收藏时用的就是同源的 v0 收藏对象
-  /// （`fetchCollectionSingleV0`）；原 `watched-episodes` 需要先分页拉剧集收藏、
-  /// 再拉整部剧集表做映射，慢得多，所以不再让它独占首屏。
+  /// 只有接口成功返回（非 null）才更新标记；失败时保持已有服务端标记，
+  /// 绝不根据本地播放进度、本地完成时间或请求发出状态做假标记。
   Future<void> _applyBangumiWatched(
     List<EpisodeItem> episodes,
-    Future<Set<int>?> exactWatchedFuture,
+    Future<Set<int>?> watchedFuture,
     int seq,
   ) async {
-    if (_disposed || episodes.isEmpty) {
-      if (mounted && seq == _bangumiWatchedSeq) {
-        setState(() => _bangumiWatchedLoading = false);
-      }
-      return;
-    }
-
-    final subjectId = int.tryParse(_subjectIdFromDetail() ?? '');
-    Future<BangumiCollectionInfo?>? quickFuture;
-    if (subjectId != null) {
-      quickFuture = _api.fetchBangumiCollection(subjectId);
-    }
-
-    try {
-      if (quickFuture != null) {
-        final quick = await quickFuture;
-        if (_disposed || !mounted || seq != _bangumiWatchedSeq) return;
-        final count = quick?.epStatus;
-        if (count != null) {
-          _bangumiWatchedPositions = _watchedPositionsUpTo(count, episodes);
-          _applyBangumiWatchedIds(episodes);
-          // 快速路径已经给出了可用的已看集数，不必让左下角 loading 一直
-          // 等到精确接口返回；精确结果稍后到达时再静默修正。
-          if (_bangumiWatchedLoading) {
-            setState(() => _bangumiWatchedLoading = false);
-          }
-        }
-      }
-
-      final exact = await exactWatchedFuture;
-      if (_disposed || !mounted || seq != _bangumiWatchedSeq) return;
-      if (exact != null) {
-        _bangumiWatchedPositions = exact;
-        _applyBangumiWatchedIds(episodes);
-      }
-    } on Object {
-      // Bangumi 不可用时保留本地播放历史推断出的已看标记。
-    } finally {
-      if (mounted && seq == _bangumiWatchedSeq && _bangumiWatchedLoading) {
-        setState(() => _bangumiWatchedLoading = false);
-      }
-    }
-  }
-
-  Set<int> _watchedPositionsUpTo(int count, List<EpisodeItem> episodes) {
-    if (count <= 0) return const {};
-    final positions = <int>{};
-    for (final episode in episodes) {
-      final position = _bangumiEpisodePosition(episode, _detail);
-      if (position != null && position <= count) positions.add(position);
-    }
-    return positions;
-  }
-
-  void _applyBangumiWatchedIds(List<EpisodeItem> episodes) {
-    final ids = <String>{
-      for (final episode in episodes)
-        if (_bangumiWatchedPositions.contains(
-          _bangumiEpisodePosition(episode, _detail),
-        ))
-          episode.id,
-    };
-    if (setEquals(ids, _bangumiWatchedIds)) return;
-    setState(() => _bangumiWatchedIds = ids);
-  }
-
-  /// 本地/服务端播放历史与 Bangumi 已看标记的并集。
-  ///
-  /// 分开保存是为了让精确接口返回后可以整体替换 Bangumi 这一份，
-  /// 而不会把快速路径多点的「看过」错误地留在播放历史里。
-  Set<String> get _allWatchedEpisodeIds => {
-    ..._watchedEpisodeIds,
-    ..._bangumiWatchedIds,
-  };
-
-  /// 用服务端播放历史重建「已看」集合。
-  ///
-  /// 后端没有「按番剧取全部进度」的接口，但播放历史本身就是一个
-  /// 按时间倒序的分页列表；拉一页 100 条足够覆盖用户近期看过的番，
-  /// 再按 animeId 筛出本番的记录即可。失败就保持本地推断的结果。
-  Future<void> _refreshWatchedFromServer(List<EpisodeItem> episodes) async {
     if (_disposed || episodes.isEmpty) return;
-    final animeId = widget.item.animeId;
-    if (animeId == null) return;
-
     try {
-      final page = await _api.fetchPlayHistory(pageSize: 100);
-      if (_disposed || !mounted) return;
-      final watched = <String>{
-        // 保留本地已经判定为看完的（离线场景下服务端没有记录）。
-        ..._watchedEpisodeIds,
-      };
-      final known = episodes.map((e) => e.id).toSet();
-      for (final entry in page.items) {
-        final videoId = entry.videoId;
-        if (videoId == null || !known.contains(videoId)) continue;
-        if (int.tryParse(entry.animeId ?? '') != animeId) continue;
-        if (entry.isCompleted || entry.progressPercent >= 80) {
-          watched.add(videoId);
-        } else {
-          watched.remove(videoId);
-        }
+      final watched = await watchedFuture;
+      if (_disposed ||
+          !mounted ||
+          seq != _bangumiWatchedSeq ||
+          watched == null) {
+        return;
       }
-      if (setEquals(watched, _watchedEpisodeIds)) return;
-      setState(() => _watchedEpisodeIds = watched);
+      final ids = <String>{
+        for (final episode in episodes)
+          if (watched.contains(_bangumiEpisodePosition(episode, _detail)))
+            episode.id,
+      };
+      if (setEquals(ids, _bangumiWatchedIds)) return;
+      setState(() => _bangumiWatchedIds = ids);
     } on Object {
-      // 服务端不可达：保持本地推断。
+      // Bangumi 不可用时保留已有的服务端标记，不补假标记。
     }
+  }
+
+  /// 单集同步完成后重新拉取服务端已看集合，只有后端确认成功才会出现标记。
+  Future<void> _refreshBangumiWatched() async {
+    final animeId = widget.item.animeId;
+    if (_disposed || animeId == null || _episodes.isEmpty) return;
+    final seq = ++_bangumiWatchedSeq;
+    final watchedFuture = _api.fetchAnimeWatchedEpisodes(animeId);
+    await _applyBangumiWatched(_episodes, watchedFuture, seq);
   }
 
   /// 离线时「没有本地文件、点了也播不了」的集。
@@ -694,18 +600,6 @@ class _PlayerPageState extends State<PlayerPage>
       for (final episode in source)
         episode.toEpisodeItem(animeId: '$animeId', animeTitle: cache.title),
     ];
-  }
-
-  /// 从本地进度推断「已看」：与网页端一致，看到 80% 以上视为看完。
-  Set<String> _computeWatched(List<EpisodeItem> episodes) {
-    final watched = <String>{};
-    for (final episode in episodes) {
-      final progress = _progressStore.get(episode.id);
-      if (progress != null && progress.ratio >= playbackCompletedRatio) {
-        watched.add(episode.id);
-      }
-    }
-    return watched;
   }
 
   /// 当前集在 Bangumi 正片序列中的 1-based 位置。
@@ -2019,16 +1913,6 @@ class _PlayerPageState extends State<PlayerPage>
     final shouldSyncBangumi =
         completed && loggedIn && animeId != null && bangumiPosition != null;
 
-    // 播放到完成阈值时立即本地标记「看过」，不等 Bangumi 异步写入完成。
-    if (completed &&
-        bangumiPosition != null &&
-        mounted &&
-        !_watchedEpisodeIds.contains(current.id)) {
-      setState(() {
-        _watchedEpisodeIds = {..._watchedEpisodeIds, current.id};
-      });
-    }
-
     await reporter.report(
       PendingProgress(
         videoId: mediaId,
@@ -2046,6 +1930,11 @@ class _PlayerPageState extends State<PlayerPage>
       offline: offline,
       force: force,
     );
+    // 后端同步接口现在会等待 Bangumi 确认写入成功；完成后再向服务端核对一次，
+    // 只有 Bangumi 真正返回的已看集合才更新选集标记，绝不提前本地标记。
+    if (shouldSyncBangumi && !offline && !_disposed && mounted) {
+      await _refreshBangumiWatched();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -2448,45 +2337,6 @@ class _PlayerPageState extends State<PlayerPage>
     return page;
   }
 
-  /// Bangumi 已看状态仍在加载时的左下角轻量提示。
-  ///
-  /// 只做状态说明，不铺遮罩、不吃手势：用户仍可播放、拖动进度、切集。
-  Widget _buildBangumiWatchedLoadingChip() {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.64),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(
-              width: 12,
-              height: 12,
-              child: AppProgressIndicator.circular(
-                strokeWidth: 1.6,
-                color: Colors.white,
-                showTrack: false,
-              ),
-            ),
-            const SizedBox(width: 6),
-            const Text(
-              'Bangumi 已看状态加载中',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: Colors.white,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   /// 播放器区域：视频 + 弹幕 + 手势 + HUD + 控制层 + 诊断面板。
   Widget _buildPlayerArea(
     AppSettings settings, {
@@ -2519,12 +2369,6 @@ class _PlayerPageState extends State<PlayerPage>
               ),
             ),
           ),
-          if (_bangumiWatchedLoading)
-            Positioned(
-              left: 12,
-              bottom: _controlsVisible ? 64 : 12,
-              child: IgnorePointer(child: _buildBangumiWatchedLoadingChip()),
-            ),
           if (_switchingEpisode)
             const Positioned.fill(
               child: ColoredBox(
@@ -3832,7 +3676,7 @@ class _PlayerPageState extends State<PlayerPage>
                 EpisodesTab(
                   episodes: _episodes,
                   currentEpisodeId: _current.id,
-                  watchedEpisodeIds: _allWatchedEpisodeIds,
+                  watchedEpisodeIds: _bangumiWatchedIds,
                   unavailableEpisodeIds: _unavailableEpisodeIds,
                   onSelectEpisode: (episode) =>
                       unawaited(_switchEpisode(episode)),

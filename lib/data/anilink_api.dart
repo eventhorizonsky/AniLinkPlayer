@@ -1261,6 +1261,19 @@ class AniLinkApi {
     }
   }
 
+  /// 按 Bangumi subjectId 查询追番状态（没有本地 animeId 的详情页使用）。
+  Future<FollowStatus?> fetchFollowStatusBySubject(int subjectId) async {
+    try {
+      final raw = await _getRaw('/api/follows/bangumi/$subjectId');
+      final map = asMap(raw);
+      final data = asMap(map?['data']);
+      if (data == null) return null;
+      return FollowStatus.fromValue(asString(data['status']));
+    } on Object {
+      return null;
+    }
+  }
+
   /// 追番 / 改状态（`POST /api/follows`，同番剧重复调用即更新）。
   Future<FollowActionResult> followAnime({
     required int animeId,

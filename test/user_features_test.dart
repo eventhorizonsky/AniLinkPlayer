@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:anilink_player_demo/data/anilink_api.dart';
+import 'package:anilink_player_demo/data/settings_store.dart';
 import 'package:anilink_player_demo/models/user_profile.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('用户资料模型', () {
@@ -245,6 +247,46 @@ void main() {
       final empty = await api.fetchBangumiCollection(1002);
       expect(empty?.epStatus, 0);
       api.dispose();
+    });
+
+    test('仅关联 Bangumi 的详情页可按 subjectId 查询追番状态', () async {
+      final api = AniLinkApi(
+        baseUrl: 'http://example.test',
+        tokenProvider: () => 'token',
+        client: MockClient((request) async {
+          expect(request.url.path, '/api/follows/bangumi/274234');
+          return http.Response(
+            jsonEncode({
+              'code': 200,
+              'data': {'status': 'watched'},
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+
+      final status = await api.fetchFollowStatusBySubject(274234);
+      expect(status, FollowStatus.watched);
+      api.dispose();
+    });
+  });
+
+  group('设置持久化', () {
+    test('Bangumi 已看加载提示默认开启并可关闭', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = await SettingsStore.load();
+      addTearDown(store.dispose);
+
+      expect(store.value.showBangumiWatchedLoading, isTrue);
+      await store.update(
+        store.value.copyWith(showBangumiWatchedLoading: false),
+      );
+      expect(store.value.showBangumiWatchedLoading, isFalse);
+
+      final reloaded = await SettingsStore.load();
+      addTearDown(reloaded.dispose);
+      expect(reloaded.value.showBangumiWatchedLoading, isFalse);
     });
   });
 }

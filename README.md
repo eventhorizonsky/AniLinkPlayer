@@ -2,6 +2,18 @@
 
 AniLinkService 的 Flutter 客户端。面向自建 AniLinkService / NAS 媒体库，提供播放、字幕、弹幕、离线缓存、账号同步与 GitHub Release 更新。
 
+## 功能预览
+
+以下截图来自 Android 手机尺寸（竖屏 1080×2400，播放页横屏 2400×1080）的 release 构建。
+
+| 首页 | 我的 |
+|---|---|
+| <img src="doc/images/feature-home.png" width="280" alt="首页：继续观看与热播榜"> | <img src="doc/images/feature-profile.png" width="280" alt="我的：头像、Bangumi 绑定与账号信息"> |
+
+| 播放页 | 番剧详情 |
+|---|---|
+| <img src="doc/images/feature-player.png" width="320" alt="播放页：控件可见，弹幕与进度条"> | <img src="doc/images/feature-detail.png" width="280" alt="《学生会也有洞！》详情页：横向卡片选集与追番状态"> |
+
 ## 支持平台
 
 | 平台 | 状态 | 产物 |
@@ -22,10 +34,23 @@ AniLinkService 的 Flutter 客户端。面向自建 AniLinkService / NAS 媒体�
 - **手势与全屏**：单击显隐控制栏、双击按左中右三区配置、长按加速、左右滑动快进、纵向亮度/音量、全屏横屏。
 - **离线缓存**：按服务器隔离的下载中心，视频 + 弹幕 + 字幕缓存，支持断点续传、取消、校验与单集/整部刷新。
 - **多服务器**：服务器增删改、默认站、活动站切换；认证状态、token、播放进度、缓存均按服务器隔离。
-- **账号**：登录、自动续签（可选保存密码到 Keystore）、追番、历史、消息、我的弹幕。
-- **界面**：Material 3 Expressive 风格，适配手机/平板/横屏，支持浅色、深色与系统主题；正式应用图标覆盖 Android/Windows/iOS/macOS。
+- **账号与头像**：登录、自动续签（可选保存密码到 Keystore）、追番、历史、消息、我的弹幕；支持修改头像（Bangumi / QQ / 本地上传 / 恢复默认）、Bangumi 绑定与网页版引导，并显示「高级用户」角色标签。
+- **追番与自动补全**：支持追番、取消追番、长按修改追番详细状态；追番触发后台自动补全时弹出明确提示。
+- **选集与观看状态**：详情页选集支持横向卡片 / 网格展示方式切换；播放页只有在 Bangumi 确认同步成功后才显示已看标记，不做本地假标记；已看状态加载时在详情页左下角显示不阻塞操作的提示胶囊，可在设置中关闭。
+- **界面**：Material 3 Expressive 风格，适配手机/平板/横屏，支持浅色、深色与系统主题。
 - **更新**：设置 → 关于可检查 GitHub 最新 Release、查看更新说明并下载当前平台架构安装包；检查与下载支持公共加速链路探测、自动回退和 SHA-256 校验。
 - **本地缓存**：下载中心可更换缓存目录、恢复默认位置；服务器被删除后其已有缓存仍会显示并支持离线播放/删除。
+
+## 配置引导
+
+首次启动进入服务器管理页，点击「添加服务器」，填写 AniLinkService 的地址、端口和 AniLink 账号信息后点击「连接」。
+
+<img src="doc/images/setup-add-server.png" width="320" alt="添加服务器：填写地址、端口、用户名和密码">
+
+1. **服务器地址**：填写 NAS 或服务器地址（示例：`192.168.1.100`，不要带 `http://` 和端口）。
+2. **端口**：填写 AniLinkService 的 HTTP 端口，默认 `8085`。
+3. **用户名 / 密码**：填写 AniLink 账号；需要自动续签时可开启「记住密码用于自动续签」。
+4. 点击「连接」。登录成功后进入首页，可在「我的」页继续配置头像、Bangumi 绑定和主题。
 
 ## 环境要求
 
@@ -83,7 +108,7 @@ Android 签名需要在仓库 Secrets 中配置 `ANDROID_KEYSTORE_BASE64`、`AND
 flutter test
 ```
 
-当前 130 项测试，覆盖弹幕解析与调度、手势、弹幕输入、字幕脚本、设置解析、分页/模型、认证续签与登出、多服务器隔离、下载元数据合并与进度队列隔离、更新源加速与回退、榜单时间区间、弹窗关闭与状态栏主题匹配等。
+当前 165 项测试，覆盖弹幕解析与调度、手势、弹幕输入、字幕脚本、设置解析、分页/模型、认证续签与登出、多服务器隔离、下载元数据合并与进度队列隔离、更新源加速与回退、榜单时间区间、弹窗关闭与状态栏主题匹配等。
 
 ## 配置与数据
 
@@ -91,14 +116,6 @@ flutter test
 - 密码与 token 通过 `flutter_secure_storage` 保存（Android Keystore / iOS Keychain）；不要把 keystore、`local.properties`、`key.properties` 或诊断截图提交到仓库。
 - 下载缓存默认位于应用专属外部目录的 `anilink_downloads/<serverId>/` 下，可在下载中心查看与清空。
 - 诊断日志默认仅在 debug 或显式 `--dart-define=ANILINK_DIAG=true` 时启用，写入应用缓存目录。
-
-## 应用图标
-
-图标沿用 AniLinkService 的视觉形象：原始素材为 [`doc/app_icon_source.png`](doc/app_icon_source.png)，已去除白色圆角方框并生成透明抠图 [`doc/app_icon_cutout.png`](doc/app_icon_cutout.png)；角色头部在自适应图标中留有安全边距，不会被裁切。生成结果位于 [`doc/app_icon_1024.png`](doc/app_icon_1024.png)、Android `mipmap-*`/`anydpi-v26`/`anydpi-v33`、Windows `app_icon.ico`、iOS/macOS `AppIcon.appiconset`、Linux `linux/runner/resources/app_icon.png`。修改设计后可运行：
-
-```bash
-python tool/generate_icons.py
-```
 
 ## 许可证
 
