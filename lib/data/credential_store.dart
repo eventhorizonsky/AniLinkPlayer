@@ -82,6 +82,7 @@ class CredentialStore {
 
   static String _passwordKey(String serverId) => 'pwd_$serverId';
   static String _tokenKey(String serverId) => 'token_$serverId';
+  static String _refreshTokenKey(String serverId) => 'refresh_$serverId';
 
   /// 保存密码（登录成功时调用）。空密码视为「清除」。
   Future<void> savePassword(String serverId, String password) async {
@@ -125,11 +126,41 @@ class CredentialStore {
     return _safeRead(_tokenKey(serverId));
   }
 
+  /// 保存 Refresh Token（空字符串视为清除）。
+  Future<void> saveRefreshToken(String serverId, String token) async {
+    if (serverId.isEmpty) return;
+    if (token.isEmpty) {
+      await _safeDelete(_refreshTokenKey(serverId));
+      return;
+    }
+    try {
+      await _backend.write(_refreshTokenKey(serverId), token);
+    } on Object {
+      // 写失败只影响自动续签，不影响本次登录会话。
+    }
+  }
+
+  Future<String?> readRefreshToken(String serverId) async {
+    if (serverId.isEmpty) return null;
+    return _safeRead(_refreshTokenKey(serverId));
+  }
+
+  Future<void> clearRefreshToken(String serverId) async {
+    if (serverId.isEmpty) return;
+    await _safeDelete(_refreshTokenKey(serverId));
+  }
+
+  /// 同时清除 Access Token 与 Refresh Token。
+  Future<void> clearTokens(String serverId) async {
+    await clearToken(serverId);
+    await clearRefreshToken(serverId);
+  }
+
   /// 清除某台服务器的凭据（删服务器 / 登出时调用）。
   Future<void> clear(String serverId) async {
     if (serverId.isEmpty) return;
     await _safeDelete(_passwordKey(serverId));
-    await _safeDelete(_tokenKey(serverId));
+    await clearTokens(serverId);
   }
 
   /// 清空全部凭据。

@@ -34,6 +34,7 @@ class _BangumiBindingSheetState extends State<BangumiBindingSheet> {
   BangumiBindingStatus? _status;
   bool _loading = false;
   bool _busy = false;
+  bool _verifying = false;
   bool _obscureToken = true;
   late final TextEditingController _tokenController = TextEditingController();
 
@@ -41,10 +42,10 @@ class _BangumiBindingSheetState extends State<BangumiBindingSheet> {
   void initState() {
     super.initState();
     _status = widget.initialStatus;
-    if (_status == null) {
-      _loading = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_load()));
-    }
+    if (_status == null) _loading = true;
+    // 始终异步刷新一次本地持久化状态：只读数据库，不访问 Bangumi，
+    // 不会阻塞弹窗首帧；实时 Token 校验只在用户点按钮时触发。
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_load()));
   }
 
   @override
@@ -60,7 +61,7 @@ class _BangumiBindingSheetState extends State<BangumiBindingSheet> {
 
   Future<void> _load() async {
     if (!mounted) return;
-    setState(() => _loading = true);
+    if (_status == null) setState(() => _loading = true);
     try {
       final status = await AppScope.of(context).api.fetchBangumiBindingStatus();
       if (!mounted) return;
@@ -71,11 +72,40 @@ class _BangumiBindingSheetState extends State<BangumiBindingSheet> {
     } on AniLinkApiException catch (error) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _toast(error.message);
+      if (_status == null) _toast(error.message);
     } on Object {
       if (!mounted) return;
       setState(() => _loading = false);
-      _toast('获取 Bangumi 绑定状态失败，请稍后重试');
+      if (_status == null) _toast('获取 Bangumi 绑定状态失败，请稍后重试');
+    }
+  }
+
+  /// 用户主动点击「验证 Token 有效期」：实时调用 Bangumi，只更新状态。
+  Future<void> _verify() async {
+    if (_verifying || _busy) return;
+    setState(() => _verifying = true);
+    try {
+      final status = await AppScope.of(context).api.verifyBangumiToken();
+      if (!mounted) return;
+      setState(() {
+        _status = status;
+        _verifying = false;
+      });
+      if (status.tokenValid) {
+        _toast('Bangumi Token 有效');
+      } else if (status.tokenExpired) {
+        _toast('Bangumi Token 已过期或无效');
+      } else {
+        _toast(status.statusMessage ?? '暂时无法验证 Bangumi Token 状态');
+      }
+    } on AniLinkApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _verifying = false);
+      _toast(error.message);
+    } on Object {
+      if (!mounted) return;
+      setState(() => _verifying = false);
+      _toast('暂时无法验证 Bangumi Token 状态');
     }
   }
 
@@ -232,6 +262,12 @@ class _BangumiBindingSheetState extends State<BangumiBindingSheet> {
     final idText = status.bangumiUserId == null
         ? ''
         : ' · UID ${status.bangumiUserId}';
+    final statusText = _verifying
+        ? '正在验证 Bangumi Token 有效期…'
+        : (status.statusMessage ?? '');
+    final tokenLabel = status.tokenExpired
+        ? 'Token 已过期'
+        : (status.tokenValid ? 'Token 有效' : '已绑定 · 待验证');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -273,22 +309,26 @@ class _BangumiBindingSheetState extends State<BangumiBindingSheet> {
               decoration: BoxDecoration(
                 color: status.tokenExpired
                     ? scheme.errorContainer
-                    : scheme.tertiaryContainer,
+                    : (status.tokenValid
+                          ? scheme.tertiaryContainer
+                          : scheme.surfaceContainerHighest),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                status.tokenExpired ? 'Token 已过期' : '已绑定',
+                tokenLabel,
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: status.tokenExpired
                       ? scheme.onErrorContainer
-                      : scheme.onTertiaryContainer,
+                      : (status.tokenValid
+                            ? scheme.onTertiaryContainer
+                            : scheme.onSurfaceVariant),
                 ),
               ),
             ),
           ],
         ),
-        if ((status.statusMessage ?? '').isNotEmpty) ...[
+        if (statusText.isNotEmpty) ...[
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -297,7 +337,7 @@ class _BangumiBindingSheetState extends State<BangumiBindingSheet> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              status.statusMessage!,
+              statusText,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
                 height: 1.45,
@@ -310,6 +350,19 @@ class _BangumiBindingSheetState extends State<BangumiBindingSheet> {
           spacing: 8,
           runSpacing: 8,
           children: [
+            AppButton.icon(
+              style: M3EButtonStyle.tonal,
+              onPressed: (_verifying || _busy)
+                  ? null
+                  : () => unawaited(_verify()),
+              icon: Icon(
+                _verifying
+                    ? M3EIcons.hourglass_top_rounded
+                    : M3EIcons.verified_rounded,
+                size: 18,
+              ),
+              label: Text(_verifying ? '验证中…' : '验证 Token 有效期'),
+            ),
             if ((status.profileUrl ?? '').isNotEmpty)
               AppButton.icon(
                 style: M3EButtonStyle.tonal,

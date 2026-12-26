@@ -899,11 +899,26 @@ class AniLinkApi {
   }
 
   /// 当前账号的 Bangumi 绑定状态。
+  ///
+  /// 后端该接口只读本地持久化的绑定资料与上次验证结果，不会访问 Bangumi；
+  /// 需要实时校验 Token 有效期时调用 [verifyBangumiToken]。
   Future<BangumiBindingStatus> fetchBangumiBindingStatus() async {
     final data = await _getData('/api/bangumi/account/status');
     final status = BangumiBindingStatus.fromJson(data);
     if (status == null) {
       throw const AniLinkApiException('Bangumi 绑定状态响应格式异常');
+    }
+    return status;
+  }
+
+  /// 实时验证当前绑定 Bangumi Token 的有效期（会请求 Bangumi，可能较慢）。
+  ///
+  /// 只在用户主动点击「验证 Token 有效期」时调用，不用于页面首屏加载。
+  Future<BangumiBindingStatus> verifyBangumiToken() async {
+    final data = await _postData('/api/bangumi/account/verify', const {});
+    final status = BangumiBindingStatus.fromJson(data);
+    if (status == null) {
+      throw const AniLinkApiException('Bangumi Token 验证响应格式异常');
     }
     return status;
   }
@@ -1318,14 +1333,46 @@ class AniLinkApi {
   // ---------------------------------------------------------------------------
 
   /// 登录并返回 token。失败抛 [AniLinkApiException]。
+  Future<String> login(String account, String password) async =>
+      (await loginForTokens(account, password)).token;
+
+  /// 登录并返回 Access Token + Refresh Token。
   ///
   /// 顺手记录服务端下发的 `tokenName`：它是鉴权头的**真实名字**，
   /// 比客户端硬编码的常量可靠（服务端改配置时不必重新发版）。
-  Future<String> login(String account, String password) async {
+  Future<AuthSessionTokens> loginForTokens(
+    String account,
+    String password,
+  ) async {
     final data = await _postData('/api/auth/login', {
       'account': account,
       'password': password,
-    });
+    }, allowRefresh: false);
+    return _parseAuthTokens(data);
+  }
+
+  /// 用 Refresh Token 换取新的 Access Token（不延长 Refresh Token 的有效期）。
+  Future<AuthSessionTokens> refreshSession(String refreshToken) async {
+    final data = await _postData('/api/auth/refresh', {
+      'refreshToken': refreshToken,
+    }, allowRefresh: false);
+    return _parseAuthTokens(data, fallbackRefreshToken: refreshToken);
+  }
+
+  /// 通知服务端撤销当前 Refresh Token（退出登录时尽力调用）。
+  Future<void> logoutSession({String? refreshToken}) async {
+    await _postData(
+      '/api/auth/logout',
+      {'refreshToken': refreshToken ?? ''},
+      allowRefresh: false,
+      timeout: const Duration(seconds: 5),
+    );
+  }
+
+  AuthSessionTokens _parseAuthTokens(
+    Object? data, {
+    String? fallbackRefreshToken,
+  }) {
     if (data is! Map) throw const AniLinkApiException('登录响应格式异常');
     final header = data['tokenName']?.toString().trim();
     if (header != null && header.isNotEmpty) _learnedTokenHeader = header;
@@ -1333,7 +1380,11 @@ class AniLinkApi {
     if (token == null || token.isEmpty) {
       throw const AniLinkApiException('登录未返回 token');
     }
-    return token;
+    final rawRefresh = data['refreshToken']?.toString();
+    final refreshToken = (rawRefresh != null && rawRefresh.isNotEmpty)
+        ? rawRefresh
+        : fallbackRefreshToken;
+    return AuthSessionTokens(token: token, refreshToken: refreshToken);
   }
 
   /// 发送弹幕（需登录）。
@@ -1384,6 +1435,14 @@ class AniLinkApiException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// 登录/刷新接口返回的令牌对。
+class AuthSessionTokens {
+  const AuthSessionTokens({required this.token, this.refreshToken});
+
+  final String token;
+  final String? refreshToken;
 }
 
 /// 供调试面板使用的设备网络提示。

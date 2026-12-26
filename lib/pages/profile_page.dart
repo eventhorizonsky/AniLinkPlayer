@@ -41,7 +41,6 @@ class ProfileOverviewPage extends StatefulWidget {
 
 class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
   UserInfo? _user;
-  BangumiBindingStatus? _bangumiStatus;
   ProfileStats _stats = const ProfileStats();
   bool _loading = true;
 
@@ -57,9 +56,10 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
 
     final scope = AppScope.of(context);
     final api = scope.api;
-    final loggedIn = scope.auth.value.isLoggedIn;
 
-    // 六项并发、各自兜底：任意一项失败不该让整页空白。
+    // 五项并发、各自兜底：任意一项失败不该让整页空白。
+    // Bangumi 绑定状态不在首屏等待：只用本地 UserInfo 展示绑定与否，
+    // 实时 Token 校验留给打开绑定弹窗后的按钮。
     final results = await Future.wait<Object?>([
       api.fetchCurrentUser().then<Object?>(
         (value) => value,
@@ -78,12 +78,6 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
         (value) => value,
         onError: (Object _) => null,
       ),
-      loggedIn
-          ? api.fetchBangumiBindingStatus().then<Object?>(
-              (value) => value,
-              onError: (Object _) => null,
-            )
-          : Future<Object?>.value(null),
     ]);
     if (!mounted) return;
 
@@ -91,7 +85,6 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
 
     setState(() {
       _user = results[0] as UserInfo?;
-      _bangumiStatus = results[5] as BangumiBindingStatus?;
       _stats = ProfileStats(
         follows: count(results[1]),
         history: count(results[2]),
@@ -367,15 +360,16 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
     UserInfo? user,
   ) {
     final scheme = theme.colorScheme;
-    final status = _bangumiStatus;
-    final bound = status?.bound == true || user?.bangumiBound == true;
+    final bound = user?.bangumiBound == true;
     final String subtitle;
     if (!loggedIn) {
       subtitle = '登录后可绑定 Bangumi，同步收藏与已看状态';
-    } else if (status == null) {
-      subtitle = '正在检查 Bangumi 绑定状态…';
     } else if (bound) {
-      final name = status.displayName;
+      final nickname = user?.bangumiNickname?.trim() ?? '';
+      final username = user?.bangumiUsername?.trim() ?? '';
+      final name = nickname.isNotEmpty
+          ? nickname
+          : (username.isNotEmpty ? username : 'Bangumi 用户');
       subtitle = '已绑定 $name · 收藏与已看状态同步';
     } else {
       subtitle = '未绑定 · 点击使用 Access Token 绑定';
@@ -864,11 +858,22 @@ class _ProfileOverviewPageState extends State<ProfileOverviewPage> {
       if (!mounted || !AppScope.of(context).auth.value.isLoggedIn) return;
     }
     var changed = false;
+    final user = _user;
+    final seedStatus = user == null
+        ? null
+        : BangumiBindingStatus(
+            bound: user.bangumiBound,
+            bangumiUsername: user.bangumiUsername,
+            bangumiNickname: user.bangumiNickname,
+            statusMessage: user.bangumiBound
+                ? '已绑定，可点击按钮验证 Token 有效期'
+                : '未绑定 Bangumi 账号',
+          );
     await showAppSheet<void>(
       context: context,
       expandable: false,
       builder: (_) => BangumiBindingSheet(
-        initialStatus: _bangumiStatus,
+        initialStatus: seedStatus,
         onChanged: (_) => changed = true,
       ),
     );

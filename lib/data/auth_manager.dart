@@ -161,11 +161,12 @@ class AuthManager extends ValueNotifier<AuthState> {
 
     final api = _makeApi(target.baseUrl, null, serverId: target.id);
     try {
-      final token = await api.login(account, password);
+      final tokens = await api.loginForTokens(account, password);
       final learnedHeader = api.learnedTokenHeader;
       if (learnedHeader != null) _tokenHeaders[target.id] = learnedHeader;
-      await _credentials.saveToken(target.id, token);
-      _tokenCache[target.id] = token;
+      await _credentials.saveToken(target.id, tokens.token);
+      await _credentials.saveRefreshToken(target.id, tokens.refreshToken ?? '');
+      _tokenCache[target.id] = tokens.token;
       await _credentials.savePassword(target.id, remember ? password : '');
       if (upsertServer) {
         await _servers.upsert(target.copyWith(username: account));
@@ -173,7 +174,7 @@ class AuthManager extends ValueNotifier<AuthState> {
 
       if (currentServer?.id == target.id) {
         value = AuthState(
-          token: token,
+          token: tokens.token,
           username: account,
           serverId: target.id,
           status: AuthStatus.authenticated,
@@ -205,8 +206,14 @@ class AuthManager extends ValueNotifier<AuthState> {
 
   Future<String?> _refresh(ServerProfile server, int epoch) async {
     final account = server.username.trim();
-    final password = await _credentials.readPassword(server.id);
-    if (account.isEmpty || password == null || password.isEmpty) {
+    final savedRefreshToken = await _credentials.readRefreshToken(server.id);
+    final hasRefreshToken =
+        savedRefreshToken != null && savedRefreshToken.isNotEmpty;
+    final password = hasRefreshToken
+        ? null
+        : await _credentials.readPassword(server.id);
+    if (!hasRefreshToken &&
+        (account.isEmpty || password == null || password.isEmpty)) {
       if (epoch == _epoch && currentServer?.id == server.id) {
         value = value.copyWith(
           serverId: server.id,
@@ -215,7 +222,7 @@ class AuthManager extends ValueNotifier<AuthState> {
           lastError: '登录状态已过期，请重新登录',
         );
       }
-      await _credentials.clearToken(server.id);
+      await _credentials.clearTokens(server.id);
       return null;
     }
 
@@ -230,21 +237,53 @@ class AuthManager extends ValueNotifier<AuthState> {
 
     final api = _makeApi(server.baseUrl, null, serverId: server.id);
     try {
-      final token = await api.login(account, password);
+      AuthSessionTokens tokens;
+      if (hasRefreshToken) {
+        try {
+          tokens = await api.refreshSession(savedRefreshToken);
+        } on AniLinkApiException catch (error) {
+          // 只有服务端明确判定 Refresh Token 无效/过期时才退回保存的密码；
+          // 网络/5xx 走外层 on Object 分支，保留现有 token 供下次重试。
+          if (error.statusCode != 401 && error.statusCode != 400) rethrow;
+          await _credentials.clearRefreshToken(server.id);
+          final fallbackPassword = await _credentials.readPassword(server.id);
+          if (account.isEmpty ||
+              fallbackPassword == null ||
+              fallbackPassword.isEmpty) {
+            throw const _NoSavedCredentials();
+          }
+          tokens = await api.loginForTokens(account, fallbackPassword);
+        }
+      } else {
+        tokens = await api.loginForTokens(account, password!);
+      }
       if (epoch != _epoch || currentServer?.id != server.id) return null;
       final learnedHeader = api.learnedTokenHeader;
       if (learnedHeader != null) _tokenHeaders[server.id] = learnedHeader;
-      await _credentials.saveToken(server.id, token);
+      await _credentials.saveToken(server.id, tokens.token);
+      await _credentials.saveRefreshToken(server.id, tokens.refreshToken ?? '');
       if (epoch != _epoch || currentServer?.id != server.id) return null;
-      _tokenCache[server.id] = token;
+      _tokenCache[server.id] = tokens.token;
       value = value.copyWith(
-        token: token,
+        token: tokens.token,
         username: account,
         serverId: server.id,
         status: AuthStatus.authenticated,
         clearError: true,
       );
-      return token;
+      return tokens.token;
+    } on _NoSavedCredentials {
+      if (epoch == _epoch && currentServer?.id == server.id) {
+        value = value.copyWith(
+          serverId: server.id,
+          status: AuthStatus.expired,
+          clearToken: true,
+          lastError: '登录状态已过期，请重新登录',
+        );
+      }
+      await _credentials.clearTokens(server.id);
+      _tokenCache.remove(server.id);
+      return null;
     } on AniLinkApiException catch (error) {
       // 服务端已明确响应（HTTP 4xx/5xx 或业务 code 非 200，例如密码错误
       // 返回的 code=500）→ 续签失败，丢弃失效 token。网络/超时等异常
@@ -257,7 +296,7 @@ class AuthManager extends ValueNotifier<AuthState> {
           lastError: '自动续签失败：$error',
         );
       }
-      await _credentials.clearToken(server.id);
+      await _credentials.clearTokens(server.id);
       _tokenCache.remove(server.id);
       return null;
     } on Object catch (error) {
@@ -286,17 +325,31 @@ class AuthManager extends ValueNotifier<AuthState> {
       value = AuthState.empty.copyWith(status: AuthStatus.expired);
       return;
     }
-    _tokenCache.remove(server.id);
+    final token = _tokenCache.remove(server.id);
+    final refreshToken = await _credentials.readRefreshToken(server.id);
     if (forgetPassword) {
       await _credentials.clear(server.id);
     } else {
-      await _credentials.clearToken(server.id);
+      await _credentials.clearTokens(server.id);
     }
     value = AuthState(
       serverId: server.id,
       username: server.username.isEmpty ? null : server.username,
       status: AuthStatus.expired,
     );
+    // 尽力通知服务端撤销 Refresh Token；离线时不阻塞本地退出。
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      final api = _makeApi(server.baseUrl, () => token, serverId: server.id);
+      unawaited(() async {
+        try {
+          await api.logoutSession(refreshToken: refreshToken);
+        } on Object {
+          // 离线/服务端不可用时忽略：本地凭据已经清除。
+        } finally {
+          api.dispose();
+        }
+      }());
+    }
   }
 
   Future<void> forgetServer(String serverId) async {
@@ -331,4 +384,8 @@ class AuthManager extends ValueNotifier<AuthState> {
           : () => handleUnauthorized(serverId: serverId),
     );
   }
+}
+
+class _NoSavedCredentials implements Exception {
+  const _NoSavedCredentials();
 }
