@@ -6,6 +6,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/system_channel.dart';
 import '../data/update_controller.dart';
 import '../design/app_controls.dart';
 
@@ -146,9 +147,11 @@ class _UpdateDialogBody extends StatelessWidget {
             ),
           ] else ...[
             const SizedBox(height: 14),
-            if (asset == null) ...[
+            if (SystemChannel.isIOS || asset == null) ...[
               Text(
-                '当前平台没有可下载的安装包，可在发布页手动下载。',
+                SystemChannel.isIOS
+                    ? 'iOS 安装包未签名，请从发布页下载并自行签名安装。'
+                    : '当前平台没有可下载的安装包，可在发布页手动下载。',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                   height: 1.45,
@@ -223,7 +226,7 @@ class _UpdateDialogBody extends StatelessWidget {
             onPressed: () => Navigator.of(context).maybePop(),
             child: const Text('稍后'),
           ),
-          if (asset == null)
+          if (SystemChannel.isIOS || asset == null)
             AppButton.filled(
               onPressed: () => unawaited(_openReleasePage(context)),
               child: const Text('打开发布页'),
