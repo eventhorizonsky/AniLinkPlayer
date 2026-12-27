@@ -358,7 +358,7 @@ Future<HwDecMode?> showDecoderPanel(
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: 12),
       children: [
-        for (final mode in HwDecMode.values)
+        for (final mode in HwDecMode.available)
           M3EListItem(
             leading: Icon(
               mode == current

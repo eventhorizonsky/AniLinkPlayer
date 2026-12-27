@@ -335,6 +335,46 @@ class _PlayerPageState extends State<PlayerPage>
     });
   }
 
+  bool _iosSession = false;
+  bool _iosPip = false;
+  int _nowPlayingSecond = -1;
+
+  Future<void> _onPlaybackCommand(MethodCall call) async {
+    if (_disposed || _controller.videoController == null) return;
+    switch (call.method) {
+      case 'play':
+        await _controller.play();
+      case 'pause':
+        await _controller.pause();
+      case 'toggle':
+        await _controller.playOrPause();
+      case 'seek':
+      case 'skip':
+        final seconds = call.arguments;
+        if (seconds is! num || !seconds.isFinite) return;
+        final time = Duration(milliseconds: (seconds * 1000).round());
+        await _onSeek(
+          call.method == 'seek' ? time : _controller.position.value + time,
+        );
+    }
+  }
+
+  void _publishPlayback({bool force = false}) {
+    if (!_iosSession || _disposed) return;
+    final position = _controller.position.value;
+    if (!force && _nowPlayingSecond == position.inSeconds) return;
+    _nowPlayingSecond = position.inSeconds;
+    unawaited(
+      SystemChannel.updatePlayback(
+        title: _titleLine(),
+        playing: _controller.playing.value,
+        position: position,
+        duration: _controller.duration.value,
+        rate: _controller.rate,
+      ),
+    );
+  }
+
   Future<void> _bootstrap(AppSettings settings) async {
     if (_disposed) return;
 
@@ -347,6 +387,10 @@ class _PlayerPageState extends State<PlayerPage>
     if (_disposed) return;
 
     try {
+      if (SystemChannel.isIOS) {
+        _iosSession = await SystemChannel.openPlayback(_onPlaybackCommand);
+        if (_disposed) return;
+      }
       await _controller.initialize(
         startAt: startAt,
         playerSettings: _settingsStore.value.player,
@@ -360,11 +404,14 @@ class _PlayerPageState extends State<PlayerPage>
       await _controller.setRate(settings.playbackRate.clamp(0.25, 4.0));
     } on Object catch (error) {
       if (!mounted || _disposed) return;
+      _iosSession = false;
+      unawaited(SystemChannel.closePlayback());
       setState(() => _initError = error.toString());
       return;
     }
     if (!mounted) return;
 
+    _publishPlayback(force: true);
     _startProgressSaver();
     _scheduleControlsHide();
     _startStatusClock();
@@ -989,6 +1036,7 @@ class _PlayerPageState extends State<PlayerPage>
 
   void _onPlayingChanged() {
     if (_disposed) return;
+    _publishPlayback(force: true);
     final playing = _controller.playing.value;
     final danmaku = _danmaku;
 
@@ -1737,9 +1785,9 @@ class _PlayerPageState extends State<PlayerPage>
     final current = _settingsStore.value;
     final picked = await showDecoderPanel(
       context,
-      current: current.player.hwDec,
+      current: current.player.hwDec.effective,
     );
-    if (picked == null || picked == current.player.hwDec) return;
+    if (picked == null || picked == current.player.hwDec.effective) return;
 
     final next = current.copyWith(
       player: current.player.copyWith(hwDec: picked),
@@ -1965,6 +2013,12 @@ class _PlayerPageState extends State<PlayerPage>
     final since = _backgroundedAt;
     _backgroundedAt = null;
     if (since == null) return;
+    // 连续播放和本地文件无需重开流，避免回到前台时跳回或中断声音。
+    if (SystemChannel.isIOS &&
+        (_controller.playing.value ||
+            !RegExp(r'^https?://').hasMatch(_controller.streamUrl))) {
+      return;
+    }
     if (DateTime.now().difference(since) < const Duration(seconds: 20)) return;
     if (_controller.isDisposed) return;
 
@@ -1982,6 +2036,16 @@ class _PlayerPageState extends State<PlayerPage>
   void _onBackgrounded(AppLifecycleState state) {
     if (state != AppLifecycleState.paused) return;
     final player = _settingsStore.value.player;
+    if (SystemChannel.isIOS) {
+      if (!_iosSession || !player.iosBackgroundPlayback) {
+        unawaited(_controller.pause());
+      } else if (player.backgroundAction ==
+          BackgroundPlaybackAction.pictureInPicture) {
+        // 让系统处理自动小窗。用户禁用自动进入或系统拒绝时回退到暂停。
+        unawaited(_checkPipAfterTransition());
+      }
+      return;
+    }
     switch (player.backgroundAction) {
       case BackgroundPlaybackAction.pause:
         unawaited(_controller.pause());
@@ -1997,6 +2061,15 @@ class _PlayerPageState extends State<PlayerPage>
         } else {
           unawaited(_controller.pause());
         }
+    }
+  }
+
+  Future<void> _checkPipAfterTransition() async {
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    if (_disposed || await SystemChannel.pipActive() == true) return;
+    if (!_disposed &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
+      await _controller.pause();
     }
   }
 
@@ -2103,6 +2176,7 @@ class _PlayerPageState extends State<PlayerPage>
     unawaited(SystemChannel.setHighRefreshRate(false));
     unawaited(SystemChannel.setBrightness(null));
     unawaited(SystemChannel.setPipArmed(false));
+    unawaited(SystemChannel.closePlayback());
     _controller.playing.removeListener(_onPlayingChanged);
 
     final position = _controller.position.value;
@@ -2126,9 +2200,6 @@ class _PlayerPageState extends State<PlayerPage>
 
     unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-    // 手势调过亮度就一定要还原：否则用户退出播放页后整个 App
-    // 还停在那个亮度过（窗口级覆盖值会一直生效）。
-    unawaited(SystemChannel.setBrightness(null));
 
     super.dispose();
   }
@@ -2478,6 +2549,8 @@ class _PlayerPageState extends State<PlayerPage>
         return Video(
           controller: videoController,
           controls: NoVideoControls,
+          // iOS 由页面统一决定暂停、继续或画中画。
+          pauseUponEnteringBackgroundMode: !SystemChannel.isIOS,
           fit: _controller.fit.fit,
           fill: Colors.black,
           subtitleViewConfiguration: const SubtitleViewConfiguration(
@@ -2563,6 +2636,8 @@ class _PlayerPageState extends State<PlayerPage>
   void _onVerticalStart(bool isLeft) {
     if (isLeft) {
       _gestureBrightness = _brightnessValue;
+    } else if (SystemChannel.isIOS) {
+      _gestureVolumeStart = _controller.volume / 100;
     } else {
       // 起算值必须是系统音量：以前从 `_controller.volume`（mpv 的内部
       // 增益，固定 100）起算，每一下拖动都会把音量拽到 100% 再往下减，
@@ -2616,13 +2691,20 @@ class _PlayerPageState extends State<PlayerPage>
 
     final next = (_gestureVolumeStart + deltaFraction).clamp(0.0, 1.0);
     _gestureVolumeStart = next;
-    // 调整的是**系统媒体音量**（STREAM_MUSIC）。
-    // mpv 的 `volume` 只是应用内增益，改它不会动系统音量档位——
-    // 用户拖完手柄，音量键档位、其他 App 的提示音、蓝牙绝对音量
-    // 全都还是旧值，这就是「音量手势好像没调系统」的根因。
-    unawaited(SystemChannel.setSystemVolume(next));
+    // iOS 手势只改变播放器音量，系统音量由设备按键控制。
+    if (SystemChannel.isIOS) {
+      unawaited(_controller.setVolume(next * 100));
+    } else {
+      // 调整的是**系统媒体音量**（STREAM_MUSIC）。
+      // mpv 的 `volume` 只是应用内增益，改它不会动系统音量档位——
+      // 用户拖完手柄，音量键档位、其他 App 的提示音、蓝牙绝对音量
+      // 全都还是旧值，这就是「音量手势好像没调系统」的根因。
+      unawaited(SystemChannel.setSystemVolume(next));
+    }
     _showHud(
-      next <= 0 ? '静音' : '音量 ${(next * 100).round()}%',
+      next <= 0
+          ? '静音'
+          : '${SystemChannel.isIOS ? "播放音量" : "音量"} ${(next * 100).round()}%',
       icon: next <= 0
           ? M3EIcons.volume_off_rounded
           : M3EIcons.volume_up_rounded,
@@ -2782,6 +2864,7 @@ class _PlayerPageState extends State<PlayerPage>
   /// 不等 5 秒心跳，也避免继续播放时反复触发。
   void _onPositionTick() {
     if (_disposed || !mounted) return;
+    _publishPlayback();
     final position = _controller.position.value;
     final duration = _controller.duration.value;
     if (!_completionSaveTriggered && isPlaybackCompleted(position, duration)) {
@@ -2868,10 +2951,18 @@ class _PlayerPageState extends State<PlayerPage>
       if (hz > 0) DiagLog.add('player', '刷新率锁定到 ${hz.toStringAsFixed(0)}Hz');
     }
 
+    if (SystemChannel.isIOS) {
+      final brightness = await SystemChannel.brightness();
+      if (_disposed) return;
+      if (brightness != null && !_brightnessAdjusted) {
+        _brightnessValue = brightness;
+      }
+    }
     if (player.rememberBrightness) {
       final prefs = _prefs ??= await SharedPreferences.getInstance();
       final saved = prefs.getDouble(_brightnessKey);
-      if (saved != null) {
+      if (_disposed) return;
+      if (saved != null && !_brightnessAdjusted) {
         _brightnessValue = saved.clamp(0.05, 1.0);
         _gestureBrightness = _brightnessValue;
         await SystemChannel.setBrightness(_brightnessValue);
@@ -2881,7 +2972,12 @@ class _PlayerPageState extends State<PlayerPage>
     if (player.pictureInPicture &&
         player.backgroundAction == BackgroundPlaybackAction.pictureInPicture) {
       final supported = await SystemChannel.isPipSupported();
-      if (supported) await SystemChannel.setPipArmed(true);
+      if (_disposed) return;
+      if (supported && (!SystemChannel.isIOS || _iosSession)) {
+        await SystemChannel.setPipArmed(true);
+        if (_disposed) return;
+        if (SystemChannel.isIOS) setState(() => _iosPip = true);
+      }
     }
 
     // 默认横屏只适用于手机：平板要保持双栏/横竖屏自由，桌面不能一进
@@ -2935,6 +3031,17 @@ class _PlayerPageState extends State<PlayerPage>
     );
   }
 
+  Widget _pipButton() => IconButton(
+    tooltip: '进入画中画',
+    visualDensity: VisualDensity.compact,
+    icon: const Icon(M3EIcons.picture_in_picture_alt_rounded, size: 21),
+    onPressed: () async {
+      if (!await SystemChannel.enterPip() && !_disposed) {
+        _showHud('画中画暂不可用', icon: M3EIcons.info_outline_rounded);
+      }
+    },
+  );
+
   Widget _buildInlineTopBar(PlayerSettings player) {
     return Container(
       padding: const EdgeInsets.only(left: 4, right: 8, top: 2, bottom: 14),
@@ -2967,6 +3074,7 @@ class _PlayerPageState extends State<PlayerPage>
           ),
           const SizedBox(width: 4),
           // 系统时间 / 电量 / 缓冲速度：设置项关着时这里是零宽度。
+          if (_iosPip) _pipButton(),
           _statusCluster(player),
           _statusDot(),
         ],
@@ -3269,6 +3377,7 @@ class _PlayerPageState extends State<PlayerPage>
             padding: const EdgeInsets.only(right: 6),
             child: _statusCluster(_settingsStore.value.player),
           ),
+          if (_iosPip) _pipButton(),
           _fullscreenStatusChip(),
         ],
       ),
