@@ -6,23 +6,24 @@ AniLinkService 的 Flutter 客户端。面向自建 AniLinkService / NAS 媒体�
 
 以下截图来自 Android 手机尺寸（竖屏 1080×2400，播放页横屏 2400×1080）的 release 构建。
 
-| 首页 | 我的 |
-|---|---|
-| <img src="doc/images/feature-home.png" width="280" alt="首页：继续观看与热播榜"> | <img src="doc/images/feature-profile.png" width="280" alt="我的：头像、Bangumi 绑定与账号信息"> |
+| 首页 | 我的 | 番剧详情 |
+|:---:|:---:|:---:|
+| <img src="doc/images/feature-home.png" width="240" alt="首页：继续观看与热播榜"> | <img src="doc/images/feature-profile.png" width="240" alt="我的：头像、Bangumi 绑定与账号信息"> | <img src="doc/images/feature-detail.png" width="240" alt="《学生会也有洞！》详情页：横向卡片选集与追番状态"> |
 
-| 播放页 | 番剧详情 |
-|---|---|
-| <img src="doc/images/feature-player.png" width="320" alt="播放页：控件可见，弹幕与进度条"> | <img src="doc/images/feature-detail.png" width="280" alt="《学生会也有洞！》详情页：横向卡片选集与追番状态"> |
+<p align="center">
+  <strong>播放页（横屏）</strong><br />
+  <img src="doc/images/feature-player.png" width="720" alt="播放页：控件可见，弹幕与进度条">
+</p>
 
 ## 支持平台
 
-| 平台 | 状态 | 产物 |
-|---|---|---|
-| Android | 完整支持（原生通道最全） | 按 ABI 分包的签名 APK |
-| Windows | 支持构建与播放 | `windows-x64.zip` |
-| macOS | 支持构建与播放 | `macos.zip`（ad-hoc 未公证） |
-| Linux | 支持构建（依赖系统 libmpv） | `linux-x64.tar.gz` |
-| iOS | 可构建未签名 IPA，需自行签名安装 | `ios-unsigned.ipa` |
+| 平台 | 功能性验证 | 状态 | 产物 |
+|---|---|---|---|
+| Android | ✅ | 完整支持（原生通道最全） | 按 ABI 分包的签名 APK |
+| Windows |  | 支持构建与播放 | `windows-x64.zip` |
+| macOS |  | 支持构建与播放 | `macos.zip`（ad-hoc 未公证） |
+| Linux |  | 支持构建（依赖系统 libmpv） | `linux-x64.tar.gz` |
+| iOS |  | 可构建未签名 IPA，需自行签名安装 | `ios-unsigned.ipa` |
 
 > 亮度、音量、画中画、电池、系统字体枚举等原生增强目前只在 Android 上实现；其它平台会自动回退到安全默认值。
 
@@ -45,7 +46,9 @@ AniLinkService 的 Flutter 客户端。面向自建 AniLinkService / NAS 媒体�
 
 首次启动进入服务器管理页，点击「添加服务器」，填写 AniLinkService 的地址、端口和 AniLink 账号信息后点击「连接」。
 
-<img src="doc/images/setup-add-server.png" width="320" alt="添加服务器：填写地址、端口、用户名和密码">
+<p align="center">
+  <img src="doc/images/setup-add-server.png" width="320" alt="添加服务器：填写地址、端口、用户名和密码">
+</p>
 
 1. **服务器地址**：填写 NAS 或服务器地址（示例：`192.168.1.100`，不要带 `http://` 和端口）。
 2. **端口**：填写 AniLinkService 的 HTTP 端口，默认 `8085`。
